@@ -45,7 +45,7 @@ describe("hasActiveTrainerDelegation", () => {
     );
   });
 
-  it("requires an active trainer assignment and exact active delegation within the gym", async () => {
+  it("requires an active trainer assignment and exact active, expiring delegation within the gym", async () => {
     await expect(hasActiveTrainerDelegation(input)).resolves.toBe(true);
     expect(db.gymStaffAssignment.findFirst).toHaveBeenCalledWith({
       where: { userId: input.trainerId, gymId: input.gymId, role: "TRAINER", isActive: true },
@@ -58,7 +58,7 @@ describe("hasActiveTrainerDelegation", () => {
         gymId: input.gymId,
         isActive: true,
         startDate: { lte: now },
-        OR: [{ endDate: null }, { endDate: { gte: now } }],
+        endDate: { gte: now },
       },
       select: { id: true },
     });

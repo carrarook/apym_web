@@ -76,7 +76,7 @@
     "dev:validate": "node scripts/dev-validate.mjs",
     "dev:validate:quick": "node scripts/dev-validate.mjs --quick",
     "test": "jest",
-    "test:ci": "jest --testPathIgnorePatterns=\"api-e2e|payment-edge-cases|payment-workflows-integration|plan-inference|payment-dedupe-clustering|whatsapp-import\"",
+    "test:ci": "jest --testPathIgnorePatterns=\"api-e2e|payment-edge-cases|payment-workflows-integration|plan-inference|payment-dedupe-clustering|whatsapp-import\" && node --import tsx --test src/lib/apym/__tests__/gymkhana-s2s-client.test.cjs",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "test:deployment": "npm run validate && npm run test:endpoints",
