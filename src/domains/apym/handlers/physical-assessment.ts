@@ -121,16 +121,6 @@ export async function recordPhysicalAssessment(input: {
 
   try {
     return await database.$transaction(async (tx) => {
-      const existing = await tx.memberPhysicalAssessment.findUnique({
-        where: { sourceEventId: assessment.sourceEventId }, include,
-      });
-      if (existing) {
-        if (existing.gymId !== context.gymId || existing.memberId !== input.memberId || existing.requestHash !== requestHash) {
-          throw new PhysicalAssessmentError("idempotency_key_conflict", 409);
-        }
-        return { assessment: existing, duplicate: true };
-      }
-
       const [member, trainer, staff, delegation, tenantLink] = await Promise.all([
         tx.member.findFirst({ where: { id: input.memberId, gymId: context.gymId, status: "ACTIVE", deletedAt: null }, select: { id: true } }),
         tx.user.findFirst({ where: { id: input.actorUserId, isActive: true }, select: { id: true } }),
@@ -147,6 +137,18 @@ export async function recordPhysicalAssessment(input: {
         tx.apymMemberIdentityLink.findFirst({ where: { tenantId: tenantLink.tenantId, gymId: context.gymId, memberId: input.memberId, status: "ACTIVE", revokedAt: null }, select: { authUserId: true } }),
       ]);
       if (!trainerIdentity || !memberIdentity) throw new PhysicalAssessmentError("apym_identity_links_required", 409);
+
+      // Idempotency must not outlive authorization: a replay is still a read of
+      // the prior assessment and therefore requires current delegation/identity.
+      const existing = await tx.memberPhysicalAssessment.findUnique({
+        where: { sourceEventId: assessment.sourceEventId }, include,
+      });
+      if (existing) {
+        if (existing.gymId !== context.gymId || existing.memberId !== input.memberId || existing.requestHash !== requestHash) {
+          throw new PhysicalAssessmentError("idempotency_key_conflict", 409);
+        }
+        return { assessment: existing, duplicate: true };
+      }
 
       const latest = await tx.memberPhysicalAssessment.findFirst({
         where: { gymId: context.gymId, memberId: input.memberId }, orderBy: { version: "desc" }, select: { version: true },

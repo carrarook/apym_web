@@ -1,6 +1,7 @@
 import { listPhysicalAssessments, recordPhysicalAssessment, PhysicalAssessmentError } from "../physical-assessment";
 import type { GymAuthorizationContext } from "@/lib/rbac/types";
 import type { PhysicalAssessmentInput } from "@/lib/apym/physical-assessment-contract";
+import { createHash } from "node:crypto";
 
 const gymId = "22222222-2222-4222-8222-222222222222";
 const accountId = "33333333-3333-4333-8333-333333333333";
@@ -104,6 +105,23 @@ describe("canonical trainer physical assessments", () => {
     await expect(recordPhysicalAssessment({ context, memberId, actorUserId: trainerId, assessment, database: db, now }))
       .rejects.toMatchObject({ code: "idempotency_key_conflict", status: 409 });
     expect(db.tx.memberPhysicalAssessment.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["revoked delegation", { trainerClient: { findFirst: jest.fn().mockResolvedValue(null) } }, "active_expiring_trainer_delegation_required"],
+    ["revoked member identity", { apymMemberIdentityLink: { findFirst: jest.fn().mockResolvedValue(null) } }, "apym_identity_links_required"],
+  ])("requires current authorization before returning an idempotent replay after %s", async (_label, overrides, code) => {
+    const requestHash = createHash("sha256").update(JSON.stringify(assessment)).digest("hex");
+    const db = database({
+      memberPhysicalAssessment: {
+        findUnique: jest.fn().mockResolvedValue({ ...database().row, requestHash }),
+      },
+      ...overrides,
+    });
+
+    await expect(recordPhysicalAssessment({ context, memberId, actorUserId: trainerId, assessment, database: db, now }))
+      .rejects.toMatchObject({ code });
+    expect(db.tx.memberPhysicalAssessment.findUnique).not.toHaveBeenCalled();
   });
 
   it("rejects a request if the authenticated actor differs from the selected trainer", async () => {
