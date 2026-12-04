@@ -1,7 +1,8 @@
-import { getTranslations as getStaticUiTranslations } from "next-intl/server";
+import { getLocale, getTranslations as getStaticUiTranslations } from "next-intl/server";
 import { LocalizedText } from "@/components/i18n/localized-text";
 import { prisma } from "@/lib/prisma";
-import { formatCurrency, formatDate, getDaysUntil } from "@/lib/utils";
+import { formatDate, getDaysUntil } from "@/lib/utils";
+import { formatCurrencyAmount } from "@/lib/currency-format";
 import { MemberStatus, PaymentStatus, PaymentMethod } from "@prisma/client";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
@@ -236,6 +237,12 @@ export default async function DashboardPage() {
     );
   }
 
+  const [gym, locale] = await Promise.all([
+    prisma.gym.findUnique({ where: { id: gymId }, select: { currencyCode: true } }),
+    getLocale(),
+  ]);
+  const formatGymCurrency = (amount: number | string) => formatCurrencyAmount(amount, gym?.currencyCode ?? "INR", locale as import("@/lib/i18n").Locale);
+
   const getDashboardStats = unstable_cache(
     () => getDashboardStatsUncached(gymId),
     ["dashboard-stats", gymId],
@@ -282,7 +289,7 @@ export default async function DashboardPage() {
         />
         <StatCard
           title={tStatic("a9a9e5ba3e46")}
-          value={Number(stats.todayCollection) === 0 ? "None yet today" : formatCurrency(Number(stats.todayCollection))}
+          value={Number(stats.todayCollection) === 0 ? tStatic("4901d0c87ab3") : formatGymCurrency(Number(stats.todayCollection))}
           icon={TrendingUp}
           variant={Number(stats.todayCollection) > 0 ? "success" : "default"}
         />
@@ -307,7 +314,7 @@ export default async function DashboardPage() {
                 <div className="space-y-2">
                   <p className="text-sm font-medium opacity-90"><LocalizedText id="b1c6c05b949d" leading={""} trailing={""} /></p>
                   <p className="text-4xl font-bold tracking-tight">
-                    {formatCurrency(Number(stats.paymentStats.totalFrom2023.total))}
+                    {formatGymCurrency(Number(stats.paymentStats.totalFrom2023.total))}
                   </p>
                   <p className="text-sm opacity-90">
                     {stats.paymentStats.totalFrom2023.count.toLocaleString('en-IN')} <LocalizedText id="40c477020282" leading={""} trailing={"\n                  "} /></p>
@@ -327,7 +334,7 @@ export default async function DashboardPage() {
               <div className="flex items-center justify-between">
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground"><LocalizedText id="cfb0f8978d7c" leading={""} trailing={""} /></p>
-                  <p className="text-2xl font-bold">{formatCurrency(Number(stats.paymentStats.total))}</p>
+                  <p className="text-2xl font-bold">{formatGymCurrency(Number(stats.paymentStats.total))}</p>
                 </div>
                 <div className="h-12 w-12 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center">
                   <DollarSign className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
@@ -355,7 +362,7 @@ export default async function DashboardPage() {
               <div className="flex items-center justify-between">
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground"><LocalizedText id="9d02fb79637a" leading={""} trailing={""} /></p>
-                  <p className="text-2xl font-bold">{formatCurrency(Number(stats.paymentStats.average))}</p>
+                  <p className="text-2xl font-bold">{formatGymCurrency(Number(stats.paymentStats.average))}</p>
                 </div>
                 <div className="h-12 w-12 rounded-full bg-cyan-100 dark:bg-cyan-950 flex items-center justify-center">
                   <TrendingUp className="h-6 w-6 text-cyan-600 dark:text-cyan-400" />
@@ -399,7 +406,7 @@ export default async function DashboardPage() {
                         <Badge variant="secondary" className="font-semibold">{data.count}</Badge>
                       </div>
                       <p className="text-2xl font-bold tracking-tight">
-                        {formatCurrency(data.total)}
+                        {formatGymCurrency(data.total)}
                       </p>
                     </div>
                   ))}
@@ -423,6 +430,7 @@ export default async function DashboardPage() {
                       PENDING: "secondary" as const,
                       FAILED: "destructive" as const,
                       REFUNDED: "outline" as const,
+                      DISPUTED: "secondary" as const,
                     };
                     return variants[status] || "default";
                   };
@@ -438,7 +446,7 @@ export default async function DashboardPage() {
                         </div>
                         <div className="text-right min-w-[100px]">
                           <div className="text-xs text-muted-foreground"><LocalizedText id="43dc8532f7e5" leading={""} trailing={""} /></div>
-                          <div className="text-sm font-bold">{formatCurrency(Number(item._sum.amount || 0))}</div>
+                          <div className="text-sm font-bold">{formatGymCurrency(Number(item._sum.amount || 0))}</div>
                         </div>
                       </div>
                     </div>
@@ -465,7 +473,7 @@ export default async function DashboardPage() {
                       </div>
                       <div className="text-right min-w-[100px]">
                         <div className="text-xs text-muted-foreground"><LocalizedText id="43dc8532f7e5" leading={""} trailing={""} /></div>
-                        <div className="text-sm font-bold">{formatCurrency(Number(item._sum.amount || 0))}</div>
+                        <div className="text-sm font-bold">{formatGymCurrency(Number(item._sum.amount || 0))}</div>
                       </div>
                     </div>
                   </div>
@@ -581,7 +589,7 @@ export default async function DashboardPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="text-sm font-bold">
-                          {formatCurrency(Number(payment.amount))}
+                          {formatGymCurrency(Number(payment.amount))}
                         </div>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -593,7 +601,7 @@ export default async function DashboardPage() {
                         {formatDate(payment.receivedAt)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-muted-foreground hidden md:table-cell">
-                        {payment.User.name}
+                        {payment.User?.name ?? (payment.source === "APYM" ? "APYM" : "—")}
                       </td>
                     </tr>
                   ))}

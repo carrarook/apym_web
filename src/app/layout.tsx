@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Providers } from "./providers";
 import { LoadingBar } from "@/components/ui/loading-bar";
@@ -12,7 +12,11 @@ import type { Locale } from "@/lib/i18n";
 
 const logger = createLogger("app");
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
+  display: "swap",
+  weight: "100 900",
+});
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("metadata");

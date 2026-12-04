@@ -1,12 +1,15 @@
 import { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { resolveGymAuthorization } from "@/lib/security/gym-authorization";
+import { resolveGymAuthorization, runWithGymAuthorizationContext } from "@/lib/security/gym-authorization";
 import { GET, POST } from "@/app/api/gyms/[gymId]/staff/route";
 import { PATCH, DELETE } from "@/app/api/gyms/[gymId]/staff/[assignmentId]/route";
 
 jest.mock("@/lib/auth", () => ({ auth: jest.fn() }));
-jest.mock("@/lib/security/gym-authorization", () => ({ resolveGymAuthorization: jest.fn() }));
+jest.mock("@/lib/security/gym-authorization", () => ({
+  resolveGymAuthorization: jest.fn(),
+  runWithGymAuthorizationContext: jest.fn((_authorization, callback) => callback()),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     accountMembership: { findMany: jest.fn(), findUnique: jest.fn() },
@@ -27,6 +30,8 @@ const params = { params: Promise.resolve({ gymId: "gym-a" }) };
 describe("gym staff assignment APIs", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    db.accountMembership.findMany.mockResolvedValue([]);
+    db.gymStaffAssignment.findMany.mockResolvedValue([]);
     mockAuth.mockResolvedValue({ user: { id: "manager-1", role: "STAFF" } });
     mockResolve.mockResolvedValue({
       userId: "manager-1", accountId: "account-1", gymId: "gym-a",
@@ -52,6 +57,14 @@ describe("gym staff assignment APIs", () => {
     const response = (await GET(new NextRequest("http://localhost/api/gyms/gym-a/staff"), params))!;
     expect(response.status).toBe(403);
     expect(db.accountMembership.findMany).not.toHaveBeenCalled();
+  });
+
+  it("runs staff list database reads inside the resolved tenant context", async () => {
+    await GET(new NextRequest("http://localhost/api/gyms/gym-a/staff"), params);
+    expect(runWithGymAuthorizationContext).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: "account-1", gymId: "gym-a", accountMemberRole: "ADMIN" }),
+      expect.any(Function),
+    );
   });
 
   it("denies a gym outside the caller's resolved account", async () => {
@@ -85,6 +98,10 @@ describe("gym staff assignment APIs", () => {
     await expect(response.json()).resolves.toMatchObject({ unchanged: true, assignment: active });
     expect(db.gymStaffAssignment.create).not.toHaveBeenCalled();
     expect(db.gymStaffAssignment.update).not.toHaveBeenCalled();
+    expect(runWithGymAuthorizationContext).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: "account-1", gymId: "gym-a" }),
+      expect.any(Function),
+    );
   });
 
   it("keeps the prior role record when replacing it with another active role", async () => {
@@ -134,6 +151,10 @@ describe("gym staff assignment APIs", () => {
     expect(db.gymStaffAssignment.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ userId: "staff-1", role: "RECEPTION", changeReason: "Coverage change" }),
     }));
+    expect(runWithGymAuthorizationContext).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: "account-1", gymId: "gym-a" }),
+      expect.any(Function),
+    );
   });
 
   it("revokes an active assignment with actor and timestamp audit fields", async () => {
@@ -147,5 +168,9 @@ describe("gym staff assignment APIs", () => {
       where: { id: "as-1" },
       data: expect.objectContaining({ isActive: false, deactivatedById: "manager-1", updatedById: "manager-1" }),
     }));
+    expect(runWithGymAuthorizationContext).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: "account-1", gymId: "gym-a" }),
+      expect.any(Function),
+    );
   });
 });

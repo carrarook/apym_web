@@ -112,7 +112,7 @@ function LoginForm() {
               <OAuthButtons callbackUrl={callbackUrl} disabled={isLoading} />
               <AuthDivider label={t("orSignInEmail")} />
 
-              <form onSubmit={handleSubmit} className="space-y-5">
+              <form method="post" onSubmit={handleSubmit} className="space-y-5">
                 {/* Email or phone */}
                 <div className="space-y-2">
                   <Label htmlFor="contactNumber" className="text-sm text-white/70">

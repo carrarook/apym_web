@@ -25,6 +25,7 @@ function toPaymentDTO(p: Payment): PaymentDTO {
     paymentDate,
     receivedAt: p.receivedAt,
     status: p.status as PaymentDTO["status"],
+    source: p.source,
     planId: p.planId ?? "",
     notes: p.notes,
     reference: p.reference,

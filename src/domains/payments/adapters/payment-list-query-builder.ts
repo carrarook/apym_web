@@ -42,6 +42,7 @@ export const paymentListSelect = {
   amount: true,
   method: true,
   status: true,
+  source: true,
   reference: true,
   notes: true,
   packageDuration: true,

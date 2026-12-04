@@ -21,7 +21,8 @@ export function MemberPhotoCard({ memberId, name, photo, onPhotoChange }: Member
   const [busy, setBusy] = useState<"upload" | "generate" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const displayPhoto = photo || buildMemberAvatarUrl(name, memberId);
+  const isLegacyGeneratedAvatar = photo?.startsWith("https://api.dicebear.com/9.x/initials/svg?");
+  const displayPhoto = photo && !isLegacyGeneratedAvatar ? photo : buildMemberAvatarUrl(name);
 
   const handleUpload = async (file: File) => {
     setBusy("upload");

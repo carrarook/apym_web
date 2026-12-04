@@ -9,6 +9,7 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
+  schemas   = ["gymkhana"]
   // App runtime: DATABASE_URL
   url       = env("DATABASE_URL")
   // Migrations / studio: DIRECT_DATABASE_URL (same as DATABASE_URL when host has no separate direct URL)
@@ -19,6 +20,8 @@ enum AccountPlan {
   FREE
   PRO
   ENTERPRISE
+
+  @@schema("gymkhana")
 }
 
 /// Franchise / agency membership role (per account).
@@ -26,163 +29,188 @@ enum AccountMemberRole {
   OWNER
   ADMIN
   STAFF
+
+  @@schema("gymkhana")
 }
 
 enum GymStaffRole {
   MANAGER
   TRAINER
   RECEPTION
+
+  @@schema("gymkhana")
 }
 
 enum OAuthClientType {
   ACCOUNT
   AGENT
+
+  @@schema("gymkhana")
 }
 
 model Account {
-  id                 String               @id @default(uuid()) @db.Uuid
-  name               String
-  plan               AccountPlan          @default(FREE)
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
-  User               User[]
-  Gym                Gym[]
-  AccountMembership  AccountMembership[]
-  OAuthClient        OAuthClient[]
+  id                String              @id @default(uuid()) @db.Uuid
+  name              String
+  plan              AccountPlan         @default(FREE)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  User              User[]
+  Gym               Gym[]
+  AccountMembership AccountMembership[]
+  OAuthClient       OAuthClient[]
+
+  @@schema("gymkhana")
 }
 
 /// User ↔ Account (multi-org). Replaces implicit single `User.accountId` for authorization.
 model AccountMembership {
-  id        String            @id @default(cuid())
-  userId    String
-  accountId String            @db.Uuid
-  role      AccountMemberRole @default(STAFF)
-  isActive  Boolean           @default(true)
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
-  User      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  Account   Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  id                 String               @id @default(cuid())
+  userId             String
+  accountId          String               @db.Uuid
+  role               AccountMemberRole    @default(STAFF)
+  isActive           Boolean              @default(true)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  User               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  Account            Account              @relation(fields: [accountId], references: [id], onDelete: Cascade)
   GymStaffAssignment GymStaffAssignment[]
 
   @@unique([userId, accountId])
   @@index([accountId])
   @@index([userId])
+  @@schema("gymkhana")
 }
 
 /// M2M OAuth client (account integrations or per-gym agents). Secrets stored hashed.
 model OAuthClient {
-  id               String          @id @default(cuid())
-  clientId         String          @unique
+  id               String             @id @default(cuid())
+  clientId         String             @unique
   clientSecretHash String
   type             OAuthClientType
-  accountId        String          @db.Uuid
-  gymId            String?         @db.Uuid
+  accountId        String             @db.Uuid
+  gymId            String?            @db.Uuid
   name             String
   scopes           String[]
-  isActive         Boolean         @default(true)
+  isActive         Boolean            @default(true)
   revokedAt        DateTime?
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-  Account          Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  Gym              Gym?            @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  Account          Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  Gym              Gym?               @relation(fields: [gymId], references: [id], onDelete: Cascade)
   OAuthAccessToken OAuthAccessToken[]
 
   @@index([accountId])
   @@index([gymId])
+  @@schema("gymkhana")
 }
 
 model OAuthAccessToken {
-  id        String      @id @default(cuid())
-  tokenHash String      @unique
-  clientId  String
-  accountId String      @db.Uuid
-  gymId     String?     @db.Uuid
-  scopes    String[]
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime    @default(now())
+  id          String      @id @default(cuid())
+  tokenHash   String      @unique
+  clientId    String
+  accountId   String      @db.Uuid
+  gymId       String?     @db.Uuid
+  scopes      String[]
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime    @default(now())
   OAuthClient OAuthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
 
   @@index([clientId])
   @@index([accountId])
   @@index([expiresAt])
+  @@schema("gymkhana")
 }
 
 model Gym {
-  id                   String                 @id @default(uuid()) @db.Uuid
-  accountId            String                 @db.Uuid
-  name                 String
-  publicBookSlug       String?                @unique
-  address              String?
-  phone                String?
-  email                String?
-  gstin                String?
-  invoiceLegalName     String?
-  invoiceStateCode     String?
-  logoUrl              String?
-  financialYearStart   DateTime?              @db.Date
-  financialYearEnd     DateTime?              @db.Date
-  currencyCode         String                 @default("INR")
-  createdAt            DateTime               @default(now())
-  updatedAt            DateTime               @updatedAt
-  Account              Account                @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  Member               Member[]
-  Payment              Payment[]
-  Membership           Membership[]
-  Bill                 Bill[]
-  Achievement          Achievement[]
-  Attendance           Attendance[]
-  Reminder             Reminder[]
-  OverdueTracking      OverdueTracking[]
-  TrainerClient        TrainerClient[]
-  TrainerCommission    TrainerCommission[]
-  Workout              Workout[]
-  ExpectedPayment      ExpectedPayment[]
-  MessageLog           MessageLog[]
-  ChurnPrediction      ChurnPrediction[]
-  ReminderLog          ReminderLog[]
-  WhatsAppSendLog      WhatsAppSendLog[]
-  CommunicationEvent   CommunicationEvent[]
-  Opportunity          Opportunity[]
-  Challenge            Challenge[]
-  ChallengeParticipant ChallengeParticipant[]
-  Expense              Expense[]
-  Salary               Salary[]
-  Plan                 Plan[]
-  AttendanceUpload     AttendanceUpload[]
-  FreeTrialVisit       FreeTrialVisit[]
-  AuditLog             AuditLog[]
-  GymClass             GymClass[]
-  ClassBooking         ClassBooking[]
-  MarketplaceInstall   GymMarketplaceInstall[]
-  PaymentCheckoutLink  PaymentCheckoutLink[]
-  OAuthClient          OAuthClient[]
-  Goal                 Goal[]
-  Approval             Approval[]
-  Offer                Offer[]
-  GymStaffAssignment   GymStaffAssignment[]
-  Product              Product[]
-  DietPlanAssignment   DietPlanAssignment[]
-  Lead                 Lead[]
-  OrderLine            OrderLine[]
-  WhatsAppTemplate     WhatsAppTemplate[]
-  WhatsAppCampaign     WhatsAppCampaign[]
-  SupplementGstInvoice SupplementGstInvoice[]
-  GymFact                GymFact[]
-  Service                Service[]
-  InvoiceTransaction   InvoiceTransaction[]
-  LeadFollowUp         LeadFollowUp[]
-  StaffNotification    StaffNotification[]
-  AdminTask            AdminTask[]
-  DailyStats           DailyStats[]
-  ErrorLog             ErrorLog[]
-  CustomEntityDefinition CustomEntityDefinition[]
-  CustomEntityRecord   CustomEntityRecord[]
-  CustomAnalyticsDefinition CustomAnalyticsDefinition[]
-  Setting               Setting[]
+  id                               String                           @id @default(uuid()) @db.Uuid
+  accountId                        String                           @db.Uuid
+  name                             String
+  publicBookSlug                   String?                          @unique
+  address                          String?
+  phone                            String?
+  email                            String?
+  gstin                            String?
+  invoiceLegalName                 String?
+  invoiceStateCode                 String?
+  logoUrl                          String?
+  financialYearStart               DateTime?                        @db.Date
+  financialYearEnd                 DateTime?                        @db.Date
+  currencyCode                     String                           @default("INR")
+  createdAt                        DateTime                         @default(now())
+  updatedAt                        DateTime                         @updatedAt
+  Account                          Account                          @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  Member                           Member[]
+  Payment                          Payment[]
+  Membership                       Membership[]
+  Bill                             Bill[]
+  Achievement                      Achievement[]
+  Attendance                       Attendance[]
+  Reminder                         Reminder[]
+  OverdueTracking                  OverdueTracking[]
+  TrainerClient                    TrainerClient[]
+  TrainerCommission                TrainerCommission[]
+  Workout                          Workout[]
+  WorkoutPrescriptions             WorkoutPrescription[]
+  PhysicalAssessments              MemberPhysicalAssessment[]
+  ApymIntegrationOutbox            ApymIntegrationOutbox[]
+  ExpectedPayment                  ExpectedPayment[]
+  MessageLog                       MessageLog[]
+  ChurnPrediction                  ChurnPrediction[]
+  ReminderLog                      ReminderLog[]
+  WhatsAppSendLog                  WhatsAppSendLog[]
+  CommunicationEvent               CommunicationEvent[]
+  Opportunity                      Opportunity[]
+  Challenge                        Challenge[]
+  ChallengeParticipant             ChallengeParticipant[]
+  Expense                          Expense[]
+  Salary                           Salary[]
+  Plan                             Plan[]
+  AttendanceUpload                 AttendanceUpload[]
+  FreeTrialVisit                   FreeTrialVisit[]
+  AuditLog                         AuditLog[]
+  GymClass                         GymClass[]
+  ClassBooking                     ClassBooking[]
+  MarketplaceInstall               GymMarketplaceInstall[]
+  PaymentCheckoutLink              PaymentCheckoutLink[]
+  OAuthClient                      OAuthClient[]
+  Goal                             Goal[]
+  Approval                         Approval[]
+  Offer                            Offer[]
+  GymStaffAssignment               GymStaffAssignment[]
+  Product                          Product[]
+  DietPlanAssignment               DietPlanAssignment[]
+  Lead                             Lead[]
+  OrderLine                        OrderLine[]
+  WhatsAppTemplate                 WhatsAppTemplate[]
+  WhatsAppCampaign                 WhatsAppCampaign[]
+  SupplementGstInvoice             SupplementGstInvoice[]
+  GymFact                          GymFact[]
+  Service                          Service[]
+  InvoiceTransaction               InvoiceTransaction[]
+  LeadFollowUp                     LeadFollowUp[]
+  StaffNotification                StaffNotification[]
+  AdminTask                        AdminTask[]
+  DailyStats                       DailyStats[]
+  ErrorLog                         ErrorLog[]
+  ApymTenantLink                   ApymGymTenantLink?
+  ApymMemberIdentityLinks          ApymMemberIdentityLink[]
+  ApymAdminIdentityLinks           ApymAdminIdentityLink[]
+  ApymTrainerIdentityLinks         ApymTrainerIdentityLink[]
+  ApymWorkoutDelegationSyncBatches ApymWorkoutDelegationSyncBatch[]
+  ApymFeePolicySyncAudits          ApymFeePolicySyncAudit[]
+  ApymIdentityLinkAudits           ApymIdentityLinkAudit[]
+  ApymPaymentSyncAttempts          ApymPaymentSyncAttempt[]
+  ApymPaymentSyncEvents            ApymPaymentSyncEvent[]
+  PaymentGatewayFeePolicies        GymPaymentGatewayFeePolicy[]
+  CustomEntityDefinition           CustomEntityDefinition[]
+  CustomEntityRecord               CustomEntityRecord[]
+  CustomAnalyticsDefinition        CustomAnalyticsDefinition[]
+  Setting                          Setting[]
 
   @@unique([id, accountId])
   @@index([accountId])
+  @@schema("gymkhana")
 }
 
 enum CustomFieldType {
@@ -191,6 +219,8 @@ enum CustomFieldType {
   BOOLEAN
   DATE
   SELECT
+
+  @@schema("gymkhana")
 }
 
 enum CustomAnalyticsSource {
@@ -198,29 +228,34 @@ enum CustomAnalyticsSource {
   PAYMENTS
   ATTENDANCE
   CUSTOM_ENTITY
+
+  @@schema("gymkhana")
 }
 
 enum CustomAnalyticsAggregation {
   COUNT
   SUM
   AVG
+
+  @@schema("gymkhana")
 }
 
 model CustomEntityDefinition {
-  id          String   @id @default(cuid())
-  gymId       String   @db.Uuid
+  id          String               @id @default(cuid())
+  gymId       String               @db.Uuid
   slug        String
   name        String
   description String?
   fields      Json
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  Gym         Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  isActive    Boolean              @default(true)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  Gym         Gym                  @relation(fields: [gymId], references: [id], onDelete: Cascade)
   Records     CustomEntityRecord[]
 
   @@unique([gymId, slug])
   @@index([gymId])
+  @@schema("gymkhana")
 }
 
 model CustomEntityRecord {
@@ -234,6 +269,7 @@ model CustomEntityRecord {
   Entity    CustomEntityDefinition @relation(fields: [entityId], references: [id], onDelete: Cascade)
 
   @@index([gymId, entityId])
+  @@schema("gymkhana")
 }
 
 model CustomAnalyticsDefinition {
@@ -255,6 +291,7 @@ model CustomAnalyticsDefinition {
 
   @@unique([gymId, slug])
   @@index([gymId])
+  @@schema("gymkhana")
 }
 
 model Service {
@@ -268,14 +305,17 @@ model Service {
   Gym         Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
   Plan        Plan[]
 
-  @@index([gymId])
   @@unique([gymId, name])
+  @@index([gymId])
+  @@schema("gymkhana")
 }
 
 enum GymFactType {
   METRIC
   INSIGHT
   AGGREGATE
+
+  @@schema("gymkhana")
 }
 
 model GymFact {
@@ -291,6 +331,7 @@ model GymFact {
 
   @@unique([gymId, factKey])
   @@index([gymId, factType])
+  @@schema("gymkhana")
 }
 
 model Achievement {
@@ -307,6 +348,7 @@ model Achievement {
   @@index([earnedAt])
   @@index([gymId])
   @@index([memberId])
+  @@schema("gymkhana")
 }
 
 model Attendance {
@@ -327,67 +369,69 @@ model Attendance {
   @@index([memberId, checkIn])
   @@index([checkIn, method])
   @@index([gymId, checkIn])
+  @@schema("gymkhana")
 }
 
 /// Walk-in visitors: free trial (max 2 per phone, lifetime) or paid day pass (flexible amount).
 model FreeTrialVisit {
-  id              String           @id @default(cuid())
-  gymId           String           @db.Uuid
-  kind            WalkInVisitKind
-  name            String
-  phone           String
-  visitDate       DateTime         @db.Date
-  amount          Decimal?         @db.Decimal(10, 2)
-  notes           String?
-  ptSessionCount  Int?
-  createdById String?
-  createdAt   DateTime         @default(now())
-  Gym         Gym              @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  User        User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  id             String          @id @default(cuid())
+  gymId          String          @db.Uuid
+  kind           WalkInVisitKind
+  name           String
+  phone          String
+  visitDate      DateTime        @db.Date
+  amount         Decimal?        @db.Decimal(10, 2)
+  notes          String?
+  ptSessionCount Int?
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  Gym            Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  User           User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([gymId])
   @@index([visitDate])
   @@index([phone])
   @@index([gymId, phone, kind])
   @@index([gymId, visitDate, kind])
+  @@schema("gymkhana")
 }
 
 model Bill {
-  id               String        @id @default(cuid())
-  gymId            String        @db.Uuid
-  memberId         String
-  billNumber       String
-  programType      ProgramType
-  amount           Decimal?      @db.Decimal(10, 2)
-  paymentMethod    PaymentMethod
-  month            String
-  validFrom        DateTime
-  validTo          DateTime
-  nextPaymentDate  DateTime?
-  workoutPlan      String
-  hideAmount       Boolean       @default(false)
-  notes            String?
-  generatedById    String
-  billSentAt       DateTime?
-  status           BillStatus    @default(ISSUED)
-  dueDate          DateTime?     @db.Date
-  tax              Decimal?      @db.Decimal(10, 2)
-  discountAmount   Decimal?      @db.Decimal(10, 2)
-  discountNote     String?
-  subscriptionFee  Decimal?      @db.Decimal(10, 2)
-  paidAmount       Decimal       @default(0) @db.Decimal(10, 2)
-  dueAmount        Decimal       @default(0) @db.Decimal(10, 2)
-  membershipId     String?
-  deletedAt        DateTime?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
-  Gym              Gym           @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  User             User          @relation(fields: [generatedById], references: [id])
-  Member           Member        @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  Membership       Membership?   @relation(fields: [membershipId], references: [id], onDelete: SetNull)
-  Payment          Payment[]
+  id                 String               @id @default(cuid())
+  gymId              String               @db.Uuid
+  memberId           String
+  billNumber         String
+  programType        ProgramType
+  amount             Decimal?             @db.Decimal(10, 2)
+  paymentMethod      PaymentMethod
+  month              String
+  validFrom          DateTime
+  validTo            DateTime
+  nextPaymentDate    DateTime?
+  workoutPlan        String
+  hideAmount         Boolean              @default(false)
+  notes              String?
+  generatedById      String
+  billSentAt         DateTime?
+  status             BillStatus           @default(ISSUED)
+  dueDate            DateTime?            @db.Date
+  tax                Decimal?             @db.Decimal(10, 2)
+  discountAmount     Decimal?             @db.Decimal(10, 2)
+  discountNote       String?
+  subscriptionFee    Decimal?             @db.Decimal(10, 2)
+  paidAmount         Decimal              @default(0) @db.Decimal(10, 2)
+  dueAmount          Decimal              @default(0) @db.Decimal(10, 2)
+  membershipId       String?
+  deletedAt          DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @default(now()) @updatedAt
+  Gym                Gym                  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  User               User                 @relation(fields: [generatedById], references: [id])
+  Member             Member               @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  Membership         Membership?          @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+  Payment            Payment[]
   InvoiceTransaction InvoiceTransaction[]
-  ExpectedPayment  ExpectedPayment[]
+  ExpectedPayment    ExpectedPayment[]
 
   @@unique([gymId, billNumber])
   @@index([billNumber])
@@ -397,6 +441,7 @@ model Bill {
   @@index([status])
   @@index([dueDate])
   @@index([deletedAt])
+  @@schema("gymkhana")
 }
 
 model Challenge {
@@ -419,6 +464,7 @@ model Challenge {
   @@index([gymId])
   @@index([startDate])
   @@index([status])
+  @@schema("gymkhana")
 }
 
 model ChallengeParticipant {
@@ -438,6 +484,7 @@ model ChallengeParticipant {
   @@index([challengeId])
   @@index([gymId])
   @@index([memberId])
+  @@schema("gymkhana")
 }
 
 model Expense {
@@ -458,7 +505,7 @@ model Expense {
   paidAt       DateTime?
   recordedById String
   createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  updatedAt    DateTime        @default(now()) @updatedAt
   Gym          Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
   User         User            @relation(fields: [recordedById], references: [id])
 
@@ -469,11 +516,12 @@ model Expense {
   @@index([type])
   @@index([status])
   @@index([dueDate])
+  @@schema("gymkhana")
 }
 
 model Member {
-  id                   String                 @id
-  gymId                String                 @db.Uuid
+  id                   String                     @id
+  gymId                String                     @db.Uuid
   name                 String
   phone                String
   email                String?
@@ -489,22 +537,25 @@ model Member {
   state                String?
   city                 String?
   pincode              String?
-  status               MemberStatus           @default(ACTIVE)
-  joinDate             DateTime               @default(now())
-  nextRenewalDate      DateTime?              @db.Date
-  lastPaymentDate      DateTime?              @db.Date
+  status               MemberStatus               @default(ACTIVE)
+  joinDate             DateTime                   @default(now())
+  nextRenewalDate      DateTime?                  @db.Date
+  lastPaymentDate      DateTime?                  @db.Date
   lastReminderSentAt   DateTime?
   createdById          String?
   deletedAt            DateTime?
-  createdAt            DateTime               @default(now())
-  updatedAt            DateTime               @updatedAt
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
   Achievement          Achievement[]
   Attendance           Attendance[]
   Bill                 Bill[]
   ChallengeParticipant ChallengeParticipant[]
-  User                 User?                  @relation(fields: [createdById], references: [id])
+  User                 User?                      @relation(fields: [createdById], references: [id])
   Membership           Membership[]
   Payment              Payment[]
+  ApymIdentityLinks    ApymMemberIdentityLink[]
+  WorkoutPrescriptions WorkoutPrescription[]
+  PhysicalAssessments  MemberPhysicalAssessment[]
   Reminder             Reminder[]
   TrainerClient        TrainerClient[]
   TrainerCommission    TrainerCommission[]
@@ -512,7 +563,7 @@ model Member {
   ExpectedPayment      ExpectedPayment[]
   MessageLog           MessageLog[]
   ChurnPrediction      ChurnPrediction[]
-  ReminderLogs         ReminderLog[]          @relation("ReminderLogs")
+  ReminderLogs         ReminderLog[]              @relation("ReminderLogs")
   WhatsAppSendLogs     WhatsAppSendLog[]
   CommunicationEvents  CommunicationEvent[]
   Opportunities        Opportunity[]
@@ -522,9 +573,10 @@ model Member {
   DietPlanAssignment   DietPlanAssignment[]
   OrderLine            OrderLine[]
   SupplementGstInvoice SupplementGstInvoice[]
-  Gym                  Gym                    @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  Gym                  Gym                        @relation(fields: [gymId], references: [id], onDelete: Restrict)
 
   @@unique([gymId, phone])
+  @@unique([gymId, id])
   @@index([id])
   @@index([gymId])
   @@index([phone])
@@ -535,26 +587,27 @@ model Member {
   @@index([status, nextRenewalDate])
   @@index([email])
   @@index([deletedAt])
+  @@schema("gymkhana")
 }
 
 model Membership {
-  id                    String                     @id @default(cuid())
-  gymId                 String                     @db.Uuid
-  memberId              String
-  planId                String
-  startDate             DateTime                   @db.Date
-  endDate               DateTime                   @db.Date
-  amount                Decimal                    @db.Decimal(10, 2)
-  previousMembershipId  String?
-  sourcePaymentId       String?
-  lifecycleStatus       MembershipLifecycleStatus  @default(ONGOING)
-  createdAt             DateTime                   @default(now())
-  Gym                   Gym                        @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  Member                Member                     @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  Plan                  Plan                       @relation(fields: [planId], references: [id])
-  PreviousMembership    Membership?                @relation("MembershipRenewal", fields: [previousMembershipId], references: [id], onDelete: SetNull)
-  RenewedMemberships    Membership[]               @relation("MembershipRenewal")
-  Bill                  Bill[]
+  id                   String                    @id @default(cuid())
+  gymId                String                    @db.Uuid
+  memberId             String
+  planId               String
+  startDate            DateTime                  @db.Date
+  endDate              DateTime                  @db.Date
+  amount               Decimal                   @db.Decimal(10, 2)
+  previousMembershipId String?
+  sourcePaymentId      String?
+  lifecycleStatus      MembershipLifecycleStatus @default(ONGOING)
+  createdAt            DateTime                  @default(now())
+  Gym                  Gym                       @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  Member               Member                    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  Plan                 Plan                      @relation(fields: [planId], references: [id])
+  PreviousMembership   Membership?               @relation("MembershipRenewal", fields: [previousMembershipId], references: [id], onDelete: SetNull)
+  RenewedMemberships   Membership[]              @relation("MembershipRenewal")
+  Bill                 Bill[]
 
   @@unique([memberId, startDate, endDate])
   @@index([endDate])
@@ -565,42 +618,54 @@ model Membership {
   @@index([gymId, endDate])
   @@index([previousMembershipId])
   @@index([lifecycleStatus])
+  @@schema("gymkhana")
 }
 
 model Payment {
-  id                    String           @id @default(cuid())
-  gymId                 String           @db.Uuid
-  memberId              String
-  amount                Decimal          @db.Decimal(10, 2)
-  method                PaymentMethod
-  status                PaymentStatus    @default(COMPLETED)
-  reference             String?
-  notes                 String?
-  receivedById          String
-  receivedAt            DateTime         @db.Date
-  paymentDate           DateTime?        @db.Date
-  planId                String?
-  duration              String?
-  source                PaymentSource?
-  createdAt             DateTime         @default(now())
-  friendsFamilyDiscount Boolean          @default(false)
-  isPersonalTrainer     Boolean          @default(false)
-  monthlyRate           Decimal?         @db.Decimal(10, 2)
-  packageDuration       String?
-  specialOccasion       String?
-  studentGymfloPlan     Boolean          @default(false)
-  month                 Int?
-  year                  Int?
-  billSentAt            DateTime?
-  billId                String?
-  Gym                   Gym              @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  Member                Member           @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  User                  User             @relation(fields: [receivedById], references: [id])
-  Plan                  Plan?            @relation(fields: [planId], references: [id])
-  ExpectedPayment       ExpectedPayment?
-  Bill                  Bill?            @relation(fields: [billId], references: [id], onDelete: SetNull)
-  InvoiceTransaction    InvoiceTransaction[]
+  id                     String                  @id @default(cuid())
+  gymId                  String                  @db.Uuid
+  memberId               String
+  amount                 Decimal                 @db.Decimal(10, 2)
+  method                 PaymentMethod
+  status                 PaymentStatus           @default(COMPLETED)
+  reference              String?
+  notes                  String?
+  receivedById           String?
+  receivedAt             DateTime                @db.Date
+  paymentDate            DateTime?               @db.Date
+  planId                 String?
+  duration               String?
+  source                 PaymentSource?
+  apymPaymentAttemptId   String?                 @db.Uuid
+  apymOutcomeVersion     BigInt?
+  apymWorkloadIssuer     String?
+  apymWorkloadSubject    String?
+  customerChargeAmount   Decimal?                @db.Decimal(10, 2)
+  gatewayFeeAmount       Decimal?                @db.Decimal(10, 2)
+  apymFeeAmount          Decimal?                @db.Decimal(10, 2)
+  currencyCode           String?                 @db.VarChar(3)
+  createdAt              DateTime                @default(now())
+  friendsFamilyDiscount  Boolean                 @default(false)
+  isPersonalTrainer      Boolean                 @default(false)
+  monthlyRate            Decimal?                @db.Decimal(10, 2)
+  packageDuration        String?
+  specialOccasion        String?
+  studentGymfloPlan      Boolean                 @default(false)
+  month                  Int?
+  year                   Int?
+  billSentAt             DateTime?
+  billId                 String?
+  Gym                    Gym                     @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  Member                 Member                  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  User                   User?                   @relation(fields: [receivedById], references: [id], onDelete: Restrict)
+  Plan                   Plan?                   @relation(fields: [planId], references: [id])
+  ExpectedPayment        ExpectedPayment?
+  Bill                   Bill?                   @relation(fields: [billId], references: [id], onDelete: SetNull)
+  InvoiceTransaction     InvoiceTransaction[]
+  ApymPaymentSyncAttempt ApymPaymentSyncAttempt?
+  ApymPaymentSyncEvents  ApymPaymentSyncEvent[]
 
+  @@unique([gymId, apymPaymentAttemptId])
   @@index([gymId])
   @@index([memberId])
   @@index([memberId, receivedAt])
@@ -614,30 +679,359 @@ model Payment {
   @@index([year, month])
   @@index([memberId, status])
   @@index([billId])
+  @@schema("gymkhana")
 }
 
 model InvoiceTransaction {
-  id            String                 @id @default(cuid())
-  gymId         String                 @db.Uuid
-  billId        String
-  paymentId     String?
-  type          InvoiceTransactionType
-  amount        Decimal                @db.Decimal(10, 2)
-  occurredAt    DateTime               @default(now())
-  paymentMethod PaymentMethod?
-  note          String?
-  referenceId   String?
-  createdById   String?
-  createdAt     DateTime               @default(now())
-  Gym           Gym                    @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  Bill          Bill                   @relation(fields: [billId], references: [id], onDelete: Cascade)
-  Payment       Payment?               @relation(fields: [paymentId], references: [id], onDelete: SetNull)
-  User          User?                  @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  id                    String                 @id @default(cuid())
+  gymId                 String                 @db.Uuid
+  billId                String
+  paymentId             String?
+  type                  InvoiceTransactionType
+  amount                Decimal                @db.Decimal(10, 2)
+  occurredAt            DateTime               @default(now())
+  paymentMethod         PaymentMethod?
+  note                  String?
+  referenceId           String?
+  createdById           String?
+  createdAt             DateTime               @default(now())
+  Gym                   Gym                    @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  Bill                  Bill                   @relation(fields: [billId], references: [id], onDelete: Cascade)
+  Payment               Payment?               @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  User                  User?                  @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  ApymPaymentSyncEvents ApymPaymentSyncEvent[]
 
   @@index([gymId])
   @@index([billId])
   @@index([paymentId])
   @@index([occurredAt])
+  @@schema("gymkhana")
+}
+
+model ApymGymTenantLink {
+  id                       String                           @id @default(cuid())
+  gymId                    String                           @unique @db.Uuid
+  tenantId                 String                           @unique @db.Uuid
+  status                   ApymLinkStatus                   @default(ACTIVE)
+  createdById              String?
+  revokedById              String?
+  verifiedAt               DateTime                         @default(now())
+  revokedAt                DateTime?
+  createdAt                DateTime                         @default(now())
+  updatedAt                DateTime                         @updatedAt
+  Gym                      Gym                              @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  CreatedBy                User?                            @relation("ApymTenantLinkCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  RevokedBy                User?                            @relation("ApymTenantLinkRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+  MemberLinks              ApymMemberIdentityLink[]
+  AdminLinks               ApymAdminIdentityLink[]
+  PaymentAttempts          ApymPaymentSyncAttempt[]
+  PaymentEvents            ApymPaymentSyncEvent[]
+  JwtReplays               ApymSyncJwtReplay[]
+  TrainerLinks             ApymTrainerIdentityLink[]
+  WorkoutDelegationBatches ApymWorkoutDelegationSyncBatch[]
+  WorkoutDelegationCursor  ApymWorkoutDelegationSyncCursor?
+  IntegrationOutbox        ApymIntegrationOutbox[]
+
+  @@unique([tenantId, gymId])
+  @@index([status, tenantId])
+  @@schema("gymkhana")
+}
+
+model ApymMemberIdentityLink {
+  id          String            @id @default(cuid())
+  gymId       String            @db.Uuid
+  tenantId    String            @db.Uuid
+  memberId    String
+  authUserId  String            @db.Uuid
+  status      ApymLinkStatus    @default(ACTIVE)
+  version     Int               @default(1)
+  createdById String?
+  revokedById String?
+  verifiedAt  DateTime          @default(now())
+  revokedAt   DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  Gym         Gym               @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  Member      Member            @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Restrict)
+  TenantLink  ApymGymTenantLink @relation(fields: [tenantId, gymId], references: [tenantId, gymId], onDelete: Restrict)
+  CreatedBy   User?             @relation("ApymMemberLinkCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  RevokedBy   User?             @relation("ApymMemberLinkRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+
+  @@index([gymId, memberId, status])
+  @@index([gymId, authUserId, status])
+  @@index([tenantId, status])
+  @@schema("gymkhana")
+}
+
+/// Explicit Supabase Auth identity for a financial administrator, scoped per Gym and APYM tenant.
+model ApymAdminIdentityLink {
+  id                  String                   @id @default(cuid())
+  gymId               String                   @db.Uuid
+  tenantId            String                   @db.Uuid
+  userId              String
+  authUserId          String                   @db.Uuid
+  status              ApymLinkStatus           @default(ACTIVE)
+  version             Int                      @default(1)
+  createdById         String?
+  revokedById         String?
+  verifiedAt          DateTime                 @default(now())
+  revokedAt           DateTime?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+  Gym                 Gym                      @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  TenantLink          ApymGymTenantLink        @relation(fields: [tenantId, gymId], references: [tenantId, gymId], onDelete: Restrict)
+  User                User                     @relation("ApymAdminLinkUser", fields: [userId], references: [id], onDelete: Restrict)
+  CreatedBy           User?                    @relation("ApymAdminLinkCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  RevokedBy           User?                    @relation("ApymAdminLinkRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+  FeePolicySyncAudits ApymFeePolicySyncAudit[]
+
+  @@index([gymId, userId, status])
+  @@index([gymId, authUserId, status])
+  @@index([tenantId, status])
+  @@schema("gymkhana")
+}
+
+/// Explicit Supabase Auth identity for a Gymkhana trainer; email is never used as a link key.
+model ApymTrainerIdentityLink {
+  id            String            @id @default(cuid())
+  gymId         String            @db.Uuid
+  tenantId      String            @db.Uuid
+  trainerUserId String
+  authUserId    String            @db.Uuid
+  status        ApymLinkStatus    @default(ACTIVE)
+  version       Int               @default(1)
+  createdById   String?
+  revokedById   String?
+  verifiedAt    DateTime          @default(now())
+  revokedAt     DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  Gym           Gym               @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  TenantLink    ApymGymTenantLink @relation(fields: [tenantId, gymId], references: [tenantId, gymId], onDelete: Restrict)
+  Trainer       User              @relation("ApymTrainerIdentityUser", fields: [trainerUserId], references: [id], onDelete: Restrict)
+  CreatedBy     User?             @relation("ApymTrainerIdentityCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  RevokedBy     User?             @relation("ApymTrainerIdentityRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, trainerUserId])
+  @@unique([tenantId, authUserId])
+  @@index([gymId, status])
+  @@schema("gymkhana")
+}
+
+/// Current monotonic batch cursor, advanced transactionally with every delegation outbox batch.
+model ApymWorkoutDelegationSyncCursor {
+  tenantId    String            @db.Uuid
+  gymId       String            @db.Uuid
+  nextVersion BigInt            @default(1)
+  updatedAt   DateTime          @updatedAt
+  TenantLink  ApymGymTenantLink @relation(fields: [tenantId, gymId], references: [tenantId, gymId], onDelete: Restrict)
+
+  @@id([tenantId, gymId])
+  @@schema("gymkhana")
+}
+
+/// Durable, immutable batch payload for retrying Gymkhana -> APYM synchronization.
+model ApymWorkoutDelegationSyncBatch {
+  id             String                          @id @default(cuid())
+  tenantId       String                          @db.Uuid
+  gymId          String                          @db.Uuid
+  version        BigInt
+  actorUserId    String
+  idempotencyKey String
+  payloadHash    Bytes
+  createdAt      DateTime                        @default(now())
+  deliveredAt    DateTime?
+  TenantLink     ApymGymTenantLink               @relation(fields: [tenantId, gymId], references: [tenantId, gymId], onDelete: Restrict)
+  Gym            Gym                             @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  Actor          User                            @relation("ApymWorkoutDelegationBatchActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  Items          ApymWorkoutDelegationSyncItem[]
+
+  @@unique([tenantId, gymId, version])
+  @@unique([tenantId, idempotencyKey])
+  @@index([deliveredAt, createdAt])
+  @@schema("gymkhana")
+}
+
+model ApymWorkoutDelegationSyncItem {
+  id                 String                         @id @default(cuid())
+  tenantId           String                         @db.Uuid
+  gymId              String                         @db.Uuid
+  batchVersion       BigInt
+  sourceDelegationId String
+  sourceVersion      BigInt
+  trainerAuthUserId  String                         @db.Uuid
+  studentAuthUserId  String                         @db.Uuid
+  scopes             Json
+  validFrom          DateTime
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  createdAt          DateTime                       @default(now())
+  Batch              ApymWorkoutDelegationSyncBatch @relation(fields: [tenantId, gymId, batchVersion], references: [tenantId, gymId, version], onDelete: Restrict, map: "ApymWorkoutDelegationSyncItem_batch_fkey")
+
+  @@unique([tenantId, sourceDelegationId, sourceVersion], map: "ApymWorkoutDelegationSyncItem_tenantId_sourceDelegationId_sourc")
+  @@index([tenantId, batchVersion])
+  @@schema("gymkhana")
+}
+
+model ApymPaymentSyncAttempt {
+  id                   String                 @id @default(cuid())
+  tenantId             String                 @db.Uuid
+  gymId                String                 @db.Uuid
+  paymentAttemptId     String                 @db.Uuid
+  latestOutcomeVersion BigInt                 @default(0)
+  latestEffect         ApymPaymentEffect?
+  paymentId            String?                @unique
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  Gym                  Gym                    @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  TenantLink           ApymGymTenantLink      @relation(fields: [tenantId, gymId], references: [tenantId, gymId], onDelete: Restrict)
+  Payment              Payment?               @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  Events               ApymPaymentSyncEvent[]
+
+  @@unique([tenantId, paymentAttemptId])
+  @@unique([tenantId, gymId, paymentAttemptId])
+  @@index([gymId, updatedAt])
+  @@schema("gymkhana")
+}
+
+model ApymPaymentSyncEvent {
+  id                   String                      @id @default(cuid())
+  tenantId             String                      @db.Uuid
+  gymId                String                      @db.Uuid
+  paymentAttemptId     String                      @db.Uuid
+  outcomeVersion       BigInt
+  idempotencyKey       String
+  payloadHash          String
+  disposition          ApymPaymentEventDisposition
+  effect               ApymPaymentEffect
+  providerMethod       PaymentMethod
+  providerPaymentId    String
+  providerEventId      String
+  billId               String
+  memberId             String
+  baseAmount           Decimal                     @db.Decimal(10, 2)
+  customerChargeAmount Decimal                     @db.Decimal(10, 2)
+  gatewayFeeAmount     Decimal                     @db.Decimal(10, 2)
+  apymFeeAmount        Decimal                     @db.Decimal(10, 2)
+  currencyCode         String                      @db.VarChar(3)
+  occurredAt           DateTime
+  workloadIssuer       String
+  workloadSubject      String
+  keyId                String
+  jwtId                String
+  paymentId            String?
+  invoiceTransactionId String?
+  receivedAt           DateTime                    @default(now())
+  Attempt              ApymPaymentSyncAttempt      @relation(fields: [tenantId, gymId, paymentAttemptId], references: [tenantId, gymId, paymentAttemptId], onDelete: Restrict)
+  Gym                  Gym                         @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  TenantLink           ApymGymTenantLink           @relation(fields: [tenantId, gymId], references: [tenantId, gymId], onDelete: Restrict)
+  Payment              Payment?                    @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  InvoiceTransaction   InvoiceTransaction?         @relation(fields: [invoiceTransactionId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, paymentAttemptId, outcomeVersion])
+  @@index([gymId, billId, receivedAt])
+  @@index([jwtId])
+  @@schema("gymkhana")
+}
+
+model ApymSyncJwtReplay {
+  id             String            @id @default(cuid())
+  issuer         String
+  jwtId          String
+  tenantId       String            @db.Uuid
+  gymId          String            @db.Uuid
+  subject        String
+  keyId          String
+  idempotencyKey String
+  expiresAt      DateTime
+  createdAt      DateTime          @default(now())
+  TenantLink     ApymGymTenantLink @relation(fields: [tenantId, gymId], references: [tenantId, gymId], onDelete: Restrict)
+
+  @@unique([issuer, jwtId])
+  @@index([expiresAt])
+  @@index([tenantId, idempotencyKey])
+  @@schema("gymkhana")
+}
+
+model ApymIdentityLinkAudit {
+  id          String                 @id @default(cuid())
+  gymId       String                 @db.Uuid
+  tenantId    String                 @db.Uuid
+  memberId    String?
+  authUserId  String?                @db.Uuid
+  adminUserId String?
+  trainerUserId String?
+  action      ApymIdentityLinkAction
+  actorUserId String?
+  workload    String?
+  details     Json?
+  createdAt   DateTime               @default(now())
+  Gym         Gym                    @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  AdminUser   User?                  @relation("ApymAdminIdentityAuditedUser", fields: [adminUserId], references: [id], onDelete: SetNull)
+  TrainerUser User?                  @relation("ApymTrainerIdentityAuditedUser", fields: [trainerUserId], references: [id], onDelete: SetNull)
+
+  @@index([gymId, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([memberId, createdAt])
+  @@index([trainerUserId, createdAt])
+  @@schema("gymkhana")
+}
+
+model ApymFeePolicySyncAudit {
+  id                  String                   @id @default(cuid())
+  gymId               String                   @db.Uuid
+  tenantId            String                   @db.Uuid
+  adminUserId         String
+  authUserId          String                   @db.Uuid
+  adminIdentityLinkId String?
+  method              PaymentMethod
+  disposition         GymGatewayFeeDisposition
+  rate                Decimal                  @db.Decimal(7, 6)
+  fixedFee            Decimal                  @db.Decimal(10, 2)
+  currencyCode        String                   @default("BRL") @db.VarChar(3)
+  idempotencyKey      String
+  requestFingerprint  String
+  workloadIssuer      String
+  workloadSubject     String
+  jwtId               String
+  status              ApymFeePolicySyncStatus
+  policyVersion       Int?
+  remotePolicyId      String?
+  responseStatus      Int?
+  responsePayload     Json?
+  errorCode           String?
+  requestedAt         DateTime                 @default(now())
+  completedAt         DateTime?
+  Gym                 Gym                      @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  AdminUser           User                     @relation("ApymFeePolicySyncActor", fields: [adminUserId], references: [id], onDelete: Restrict)
+  AdminIdentityLink   ApymAdminIdentityLink?   @relation(fields: [adminIdentityLinkId], references: [id], onDelete: SetNull)
+
+  @@unique([gymId, idempotencyKey])
+  @@index([tenantId, requestedAt])
+  @@index([gymId, adminUserId, requestedAt])
+  @@index([status, requestedAt])
+  @@schema("gymkhana")
+}
+
+model GymPaymentGatewayFeePolicy {
+  id           String                   @id @default(cuid())
+  gymId        String                   @db.Uuid
+  method       PaymentMethod
+  version      Int
+  disposition  GymGatewayFeeDisposition
+  rate         Decimal                  @db.Decimal(7, 6)
+  fixedFee     Decimal                  @db.Decimal(10, 2)
+  currencyCode String                   @default("BRL") @db.VarChar(3)
+  active       Boolean                  @default(true)
+  createdById  String
+  createdAt    DateTime                 @default(now())
+  Gym          Gym                      @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  CreatedBy    User                     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([gymId, method, version])
+  @@index([gymId, method, active])
+  @@schema("gymkhana")
 }
 
 model Plan {
@@ -660,6 +1054,7 @@ model Plan {
   @@index([gymId])
   @@index([planType, durationDays])
   @@index([serviceId])
+  @@schema("gymkhana")
 }
 
 model Reminder {
@@ -679,6 +1074,7 @@ model Reminder {
   @@index([gymId])
   @@index([scheduledFor])
   @@index([status])
+  @@schema("gymkhana")
 }
 
 model Salary {
@@ -703,6 +1099,7 @@ model Salary {
   @@index([gymId])
   @@index([paymentDate])
   @@index([year, month])
+  @@schema("gymkhana")
 }
 
 model Setting {
@@ -716,20 +1113,21 @@ model Setting {
 
   @@unique([gymId, key], name: "gymId_key")
   @@index([gymId])
+  @@schema("gymkhana")
 }
 
 model OverdueTracking {
-  id              String   @id @default(cuid())
-  gymId           String   @db.Uuid
-  memberId        String
-  month           String
-  detectedAt      DateTime @default(now())
-  lastSeenAt      DateTime?
+  id               String    @id @default(cuid())
+  gymId            String    @db.Uuid
+  memberId         String
+  month            String
+  detectedAt       DateTime  @default(now())
+  lastSeenAt       DateTime?
   markedInactiveAt DateTime?
-  resolvedAt      DateTime?
-  notes           String?
-  Gym             Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  Member          Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  resolvedAt       DateTime?
+  notes            String?
+  Gym              Gym       @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  Member           Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@unique([memberId, month])
   @@index([gymId])
@@ -737,12 +1135,15 @@ model OverdueTracking {
   @@index([detectedAt])
   @@index([markedInactiveAt])
   @@index([gymId, resolvedAt])
+  @@schema("gymkhana")
 }
 
 enum JobExecutionStatus {
   RUNNING
   COMPLETED
   FAILED
+
+  @@schema("gymkhana")
 }
 
 model JobExecution {
@@ -756,6 +1157,7 @@ model JobExecution {
 
   @@index([jobName])
   @@index([jobName, status])
+  @@schema("gymkhana")
 }
 
 model TrainerClient {
@@ -776,6 +1178,7 @@ model TrainerClient {
   @@index([memberId])
   @@index([trainerId])
   @@index([trainerId, isActive])
+  @@schema("gymkhana")
 }
 
 model TrainerCommission {
@@ -802,48 +1205,70 @@ model TrainerCommission {
   @@index([memberId])
   @@index([trainerId])
   @@index([year, month])
+  @@schema("gymkhana")
 }
 
 model User {
-  id                             String              @id @default(cuid())
-  accountId                      String?             @db.Uuid
-  email                          String?             @unique
-  contactNumber                  String              @unique
-  passwordHash                   String?
-  name                           String
-  role                           Role                @default(SUB_ADMIN)
-  isActive                       Boolean             @default(true)
-  mustChangePassword             Boolean             @default(true)
-  lastPasswordChange             DateTime?
-  createdAt                      DateTime            @default(now())
-  updatedAt                      DateTime            @updatedAt
-  commissionRate                 Decimal?            @db.Decimal(5, 2)
-  isTrainer                      Boolean             @default(false)
-  Account                        Account?            @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  AccountMembership            AccountMembership[]
-  GymStaffAssignmentsAssigned    GymStaffAssignment[] @relation("GymStaffAssignmentAssignedBy")
-  GymStaffAssignmentsUpdated     GymStaffAssignment[] @relation("GymStaffAssignmentUpdatedBy")
-  GymStaffAssignmentsDeactivated GymStaffAssignment[] @relation("GymStaffAssignmentDeactivatedBy")
-  AuthProviders                  UserAuthProvider[]
-  Bill                           Bill[]
-  Expense                        Expense[]
-  Member                         Member[]
-  Payment                        Payment[]
-  Salary_Salary_employeeIdToUser Salary[]            @relation("Salary_employeeIdToUser")
-  Salary_Salary_paidByIdToUser   Salary[]            @relation("Salary_paidByIdToUser")
-  TrainerClient                  TrainerClient[]
-  TrainerCommission              TrainerCommission[]
-  AttendanceUpload               AttendanceUpload[]
-  FreeTrialVisit                 FreeTrialVisit[]
-  ReminderLogsSentBy             ReminderLog[]       @relation("ReminderLogsSentBy")
-  AuditLog                       AuditLog[]
-  InvoiceTransaction             InvoiceTransaction[]
-  PasswordResetToken             PasswordResetToken[]
-  StaffNotification              StaffNotification[]
-  LeadFollowUp                   LeadFollowUp[]
-  ErrorLog                       ErrorLog[]
+  id                                  String                           @id @default(cuid())
+  accountId                           String?                          @db.Uuid
+  email                               String?                          @unique
+  contactNumber                       String                           @unique
+  passwordHash                        String?
+  name                                String
+  preferredLocale                     String?
+  role                                Role                             @default(SUB_ADMIN)
+  isActive                            Boolean                          @default(true)
+  mustChangePassword                  Boolean                          @default(true)
+  lastPasswordChange                  DateTime?
+  createdAt                           DateTime                         @default(now())
+  updatedAt                           DateTime                         @updatedAt
+  commissionRate                      Decimal?                         @db.Decimal(5, 2)
+  isTrainer                           Boolean                          @default(false)
+  Account                             Account?                         @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  AccountMembership                   AccountMembership[]
+  GymStaffAssignmentsAssigned         GymStaffAssignment[]             @relation("GymStaffAssignmentAssignedBy")
+  GymStaffAssignmentsUpdated          GymStaffAssignment[]             @relation("GymStaffAssignmentUpdatedBy")
+  GymStaffAssignmentsDeactivated      GymStaffAssignment[]             @relation("GymStaffAssignmentDeactivatedBy")
+  AuthProviders                       UserAuthProvider[]
+  Bill                                Bill[]
+  Expense                             Expense[]
+  Member                              Member[]
+  Payment                             Payment[]
+  Salary_Salary_employeeIdToUser      Salary[]                         @relation("Salary_employeeIdToUser")
+  Salary_Salary_paidByIdToUser        Salary[]                         @relation("Salary_paidByIdToUser")
+  TrainerClient                       TrainerClient[]
+  AuthoredWorkoutPrescriptions        WorkoutPrescription[]            @relation("WorkoutPrescriptionAuthor")
+  PhysicalAssessments                 MemberPhysicalAssessment[]       @relation("PhysicalAssessmentTrainer")
+  AssignedWorkoutPrescriptions        WorkoutPrescription[]            @relation("WorkoutPrescriptionTrainer")
+  AuthoredWorkoutPrescriptionVersions WorkoutPrescriptionVersion[]     @relation("WorkoutPrescriptionVersionAuthor")
+  TrainerCommission                   TrainerCommission[]
+  AttendanceUpload                    AttendanceUpload[]
+  FreeTrialVisit                      FreeTrialVisit[]
+  ReminderLogsSentBy                  ReminderLog[]                    @relation("ReminderLogsSentBy")
+  AuditLog                            AuditLog[]
+  InvoiceTransaction                  InvoiceTransaction[]
+  PasswordResetToken                  PasswordResetToken[]
+  StaffNotification                   StaffNotification[]
+  LeadFollowUp                        LeadFollowUp[]
+  ErrorLog                            ErrorLog[]
+  ApymTenantLinksCreated              ApymGymTenantLink[]              @relation("ApymTenantLinkCreatedBy")
+  ApymTenantLinksRevoked              ApymGymTenantLink[]              @relation("ApymTenantLinkRevokedBy")
+  ApymMemberLinksCreated              ApymMemberIdentityLink[]         @relation("ApymMemberLinkCreatedBy")
+  ApymMemberLinksRevoked              ApymMemberIdentityLink[]         @relation("ApymMemberLinkRevokedBy")
+  ApymAdminLinksForUser               ApymAdminIdentityLink[]          @relation("ApymAdminLinkUser")
+  ApymAdminLinksCreated               ApymAdminIdentityLink[]          @relation("ApymAdminLinkCreatedBy")
+  ApymAdminLinksRevoked               ApymAdminIdentityLink[]          @relation("ApymAdminLinkRevokedBy")
+  ApymTrainerIdentityLinks            ApymTrainerIdentityLink[]        @relation("ApymTrainerIdentityUser")
+  ApymTrainerIdentityLinksCreated     ApymTrainerIdentityLink[]        @relation("ApymTrainerIdentityCreatedBy")
+  ApymTrainerIdentityLinksRevoked     ApymTrainerIdentityLink[]        @relation("ApymTrainerIdentityRevokedBy")
+  ApymWorkoutDelegationBatches        ApymWorkoutDelegationSyncBatch[] @relation("ApymWorkoutDelegationBatchActor")
+  ApymAdminIdentityAudits             ApymIdentityLinkAudit[]          @relation("ApymAdminIdentityAuditedUser")
+  ApymTrainerIdentityAudits            ApymIdentityLinkAudit[]          @relation("ApymTrainerIdentityAuditedUser")
+  ApymFeePolicySyncAudits             ApymFeePolicySyncAudit[]         @relation("ApymFeePolicySyncActor")
+  PaymentGatewayFeePolicies           GymPaymentGatewayFeePolicy[]
 
   @@index([accountId])
+  @@schema("gymkhana")
 }
 
 /// OAuth identity linked to a dashboard User (Google, GitHub, etc.)
@@ -858,30 +1283,32 @@ model UserAuthProvider {
 
   @@unique([provider, providerUserId])
   @@index([userId])
+  @@schema("gymkhana")
 }
 
 model GymStaffAssignment {
-  id                String       @id @default(cuid())
+  id                String            @id @default(cuid())
   userId            String
-  gymId             String       @db.Uuid
-  accountId         String       @db.Uuid
+  gymId             String            @db.Uuid
+  accountId         String            @db.Uuid
   role              GymStaffRole
-  isActive          Boolean      @default(true)
+  isActive          Boolean           @default(true)
   assignedById      String
   updatedById       String?
   deactivatedById   String?
   deactivatedAt     DateTime?
-  changeReason      String?      @db.Text
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  changeReason      String?           @db.Text
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
   AccountMembership AccountMembership @relation(fields: [userId, accountId], references: [userId, accountId], onDelete: Restrict)
-  Gym               Gym          @relation(fields: [gymId, accountId], references: [id, accountId], onDelete: Restrict)
-  AssignedBy        User         @relation("GymStaffAssignmentAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
-  UpdatedBy         User?        @relation("GymStaffAssignmentUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
-  DeactivatedBy     User?        @relation("GymStaffAssignmentDeactivatedBy", fields: [deactivatedById], references: [id], onDelete: Restrict)
+  Gym               Gym               @relation(fields: [gymId, accountId], references: [id, accountId], onDelete: Restrict)
+  AssignedBy        User              @relation("GymStaffAssignmentAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  UpdatedBy         User?             @relation("GymStaffAssignmentUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  DeactivatedBy     User?             @relation("GymStaffAssignmentDeactivatedBy", fields: [deactivatedById], references: [id], onDelete: Restrict)
 
   @@index([accountId, gymId, isActive])
   @@index([userId, isActive])
+  @@schema("gymkhana")
 }
 
 model AuditLog {
@@ -901,6 +1328,7 @@ model AuditLog {
   @@index([userId])
   @@index([createdAt])
   @@index([action])
+  @@schema("gymkhana")
 }
 
 model Workout {
@@ -921,6 +1349,7 @@ model Workout {
   @@index([date])
   @@index([gymId])
   @@index([memberId])
+  @@schema("gymkhana")
 }
 
 model WorkoutExercise {
@@ -936,6 +1365,169 @@ model WorkoutExercise {
   Workout      Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
 
   @@index([workoutId])
+  @@schema("gymkhana")
+}
+
+enum PhysicalAssessmentMetric {
+  HEIGHT              @map("height")
+  BODY_WEIGHT         @map("body_weight")
+  BODY_FAT_PERCENTAGE @map("body_fat_percentage")
+  CHEST_CIRCUMFERENCE @map("chest_circumference")
+  WAIST_CIRCUMFERENCE @map("waist_circumference")
+  HIP_CIRCUMFERENCE   @map("hip_circumference")
+  ARM_CIRCUMFERENCE   @map("arm_circumference")
+  THIGH_CIRCUMFERENCE @map("thigh_circumference")
+
+  @@schema("gymkhana")
+}
+
+/// Gymkhana is canonical for trainer-recorded body assessments. Rows are append-only snapshots.
+model MemberPhysicalAssessment {
+  id            String                                @id @default(cuid())
+  gymId         String                                @db.Uuid
+  memberId      String
+  trainerUserId String
+  sourceEventId String                                @unique @db.Uuid
+  version       Int
+  assessedAt    DateTime
+  notes         String?                               @db.VarChar(500)
+  requestHash   String                                @db.Char(64)
+  createdAt     DateTime                              @default(now())
+  Gym           Gym                                   @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  Member        Member                                @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Restrict)
+  Trainer       User                                  @relation("PhysicalAssessmentTrainer", fields: [trainerUserId], references: [id], onDelete: Restrict)
+  Measurements  MemberPhysicalAssessmentMeasurement[]
+
+  @@unique([gymId, id])
+  @@unique([gymId, memberId, version])
+  @@index([gymId, memberId, assessedAt])
+  @@index([gymId, trainerUserId, assessedAt])
+  @@schema("gymkhana")
+}
+
+model MemberPhysicalAssessmentMeasurement {
+  id           String                   @id @default(cuid())
+  gymId        String                   @db.Uuid
+  assessmentId String
+  metric       PhysicalAssessmentMetric
+  value        Decimal                  @db.Decimal(8, 2)
+  unit         String                   @db.VarChar(16)
+  Assessment   MemberPhysicalAssessment @relation(fields: [gymId, assessmentId], references: [gymId, id], onDelete: Restrict)
+
+  @@unique([assessmentId, metric])
+  @@index([gymId, metric])
+  @@schema("gymkhana")
+}
+
+/// Durable S2S outbox; stable sourceEventId is reused on every delivery retry.
+model ApymIntegrationOutbox {
+  id               String            @id @default(cuid())
+  sourceEventId    String            @unique @db.Uuid
+  tenantId         String            @db.Uuid
+  gymId            String            @db.Uuid
+  memberId         String
+  memberAuthUserId String            @db.Uuid
+  actorUserId      String?
+  actorAuthUserId  String?           @db.Uuid
+  eventType        String            @db.VarChar(80)
+  sourceType       String            @db.VarChar(40)
+  sourceId         String            @db.VarChar(128)
+  sourceVersion    Int
+  scheduledAt      DateTime?
+  payload          Json
+  attempts         Int               @default(0)
+  availableAt      DateTime          @default(now())
+  lockedUntil      DateTime?
+  deadLetteredAt   DateTime?
+  deliveredAt      DateTime?
+  lastErrorCode    String?           @db.VarChar(100)
+  createdAt        DateTime          @default(now())
+  Gym              Gym               @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  TenantLink       ApymGymTenantLink @relation(fields: [tenantId, gymId], references: [tenantId, gymId], onDelete: Restrict)
+
+  @@unique([gymId, sourceType, sourceId, sourceVersion, eventType])
+  @@index([deliveredAt, availableAt, createdAt])
+  @@index([tenantId, gymId, eventType, deliveredAt])
+  @@index([gymId, memberId, createdAt])
+  @@schema("gymkhana")
+}
+
+enum WorkoutPrescriptionVersionStatus {
+  DRAFT
+  PUBLISHED
+
+  @@schema("gymkhana")
+}
+
+/// APYM prescriptions are separate from Workout, which records actual historical sessions.
+model WorkoutPrescription {
+  id            String                       @id @default(cuid())
+  apymPlanId    String                       @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gymId         String                       @db.Uuid
+  memberId      String
+  trainerUserId String
+  name          String
+  description   String?
+  createdById   String
+  createdAt     DateTime                     @default(now())
+  updatedAt     DateTime                     @updatedAt
+  Gym           Gym                          @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  Member        Member                       @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Restrict)
+  Trainer       User                         @relation("WorkoutPrescriptionTrainer", fields: [trainerUserId], references: [id], onDelete: Restrict)
+  CreatedBy     User                         @relation("WorkoutPrescriptionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  Versions      WorkoutPrescriptionVersion[]
+
+  @@index([gymId, memberId, updatedAt])
+  @@index([gymId, trainerUserId])
+  @@schema("gymkhana")
+}
+
+/// A draft is editable; a published version is immutable and points to the APYM version UUID.
+model WorkoutPrescriptionVersion {
+  id                        String                           @id @default(cuid())
+  prescriptionId            String
+  version                   Int
+  status                    WorkoutPrescriptionVersionStatus @default(DRAFT)
+  apymPrescriptionVersionId String?                          @unique @db.Uuid
+  publishedAt               DateTime?
+  createdById               String
+  createdAt                 DateTime                         @default(now())
+  Prescription              WorkoutPrescription              @relation(fields: [prescriptionId], references: [id], onDelete: Restrict)
+  CreatedBy                 User                             @relation("WorkoutPrescriptionVersionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  Exercises                 WorkoutPrescriptionExercise[]
+
+  @@unique([prescriptionId, version])
+  @@index([prescriptionId, status, version])
+  @@schema("gymkhana")
+}
+
+model WorkoutPrescriptionExercise {
+  id                     String                     @id @default(cuid())
+  versionId              String
+  apymExerciseId         String?                    @db.Uuid
+  exerciseName           String
+  position               Int
+  estimatedMinutesPerSet Decimal?                   @db.Decimal(5, 2)
+  restTime               Int?
+  notes                  String?
+  Version                WorkoutPrescriptionVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  Sets                   WorkoutPrescriptionSet[]
+
+  @@unique([versionId, position])
+  @@index([versionId])
+  @@schema("gymkhana")
+}
+
+model WorkoutPrescriptionSet {
+  id          String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exerciseId  String
+  setIndex    Int
+  repetitions Int
+  Exercise    WorkoutPrescriptionExercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  @@unique([exerciseId, setIndex])
+  @@index([exerciseId])
+  @@schema("gymkhana")
 }
 
 enum AttendanceMethod {
@@ -944,11 +1536,15 @@ enum AttendanceMethod {
   QR_CODE
   BIOMETRIC
   GEOFENCE
+
+  @@schema("gymkhana")
 }
 
 enum WalkInVisitKind {
   FREE_TRIAL
   DAY_PASS
+
+  @@schema("gymkhana")
 }
 
 enum ChallengeStatus {
@@ -956,6 +1552,8 @@ enum ChallengeStatus {
   ACTIVE
   COMPLETED
   CANCELLED
+
+  @@schema("gymkhana")
 }
 
 enum ChallengeType {
@@ -964,6 +1562,8 @@ enum ChallengeType {
   CALORIES_BURNED
   WEIGHT_LOSS
   CUSTOM
+
+  @@schema("gymkhana")
 }
 
 enum ExpenseCategory {
@@ -979,17 +1579,23 @@ enum ExpenseCategory {
   TRAVEL
   FOOD_BEVERAGES
   OTHER
+
+  @@schema("gymkhana")
 }
 
 enum ExpenseType {
   RECURRING
   ONE_TIME
+
+  @@schema("gymkhana")
 }
 
 enum ExpenseStatus {
   PENDING
   PAID
   OVERDUE
+
+  @@schema("gymkhana")
 }
 
 enum BillStatus {
@@ -999,11 +1605,15 @@ enum BillStatus {
   OVERDUE
   REFUND
   CANCELLED
+
+  @@schema("gymkhana")
 }
 
 enum InvoiceTransactionType {
   PAYMENT
   REFUND
+
+  @@schema("gymkhana")
 }
 
 enum MembershipLifecycleStatus {
@@ -1012,6 +1622,8 @@ enum MembershipLifecycleStatus {
   EXPIRING
   EXPIRED
   RENEWED
+
+  @@schema("gymkhana")
 }
 
 enum MemberAcquisitionSource {
@@ -1020,6 +1632,8 @@ enum MemberAcquisitionSource {
   REFERRAL
   WALK_IN
   OTHER
+
+  @@schema("gymkhana")
 }
 
 enum MemberFitnessGoal {
@@ -1028,6 +1642,8 @@ enum MemberFitnessGoal {
   FAT_LOSS
   WEIGHT_GAIN
   OTHER
+
+  @@schema("gymkhana")
 }
 
 enum FollowUpMethod {
@@ -1036,22 +1652,30 @@ enum FollowUpMethod {
   IN_PERSON
   WHATSAPP
   OTHER
+
+  @@schema("gymkhana")
 }
 
 enum FollowUpStatus {
   PENDING
   DONE
+
+  @@schema("gymkhana")
 }
 
 enum Gender {
   MALE
   FEMALE
   OTHER
+
+  @@schema("gymkhana")
 }
 
 enum MemberStatus {
   ACTIVE
   EXPIRED
+
+  @@schema("gymkhana")
 }
 
 enum PaymentMethod {
@@ -1062,7 +1686,10 @@ enum PaymentMethod {
   BANK_TRANSFER
   CHEQUE
   ONLINE
+  PIX
   OTHER
+
+  @@schema("gymkhana")
 }
 
 enum PaymentStatus {
@@ -1070,18 +1697,76 @@ enum PaymentStatus {
   COMPLETED
   FAILED
   REFUNDED
+  DISPUTED
+
+  @@schema("gymkhana")
 }
 
 enum PaymentSource {
   MANUAL
   WHATSAPP
   BULK_IMPORT
+  APYM
+
+  @@schema("gymkhana")
+}
+
+enum ApymLinkStatus {
+  ACTIVE
+  REVOKED
+
+  @@schema("gymkhana")
+}
+
+enum ApymPaymentEffect {
+  SETTLED
+  REFUNDED
+  DISPUTED
+
+  @@schema("gymkhana")
+}
+
+enum ApymPaymentEventDisposition {
+  APPLIED
+  STALE
+
+  @@schema("gymkhana")
+}
+
+enum ApymIdentityLinkAction {
+  TENANT_LINKED
+  TENANT_REVOKED
+  MEMBER_LINKED
+  MEMBER_REVOKED
+  ADMIN_LINKED
+  ADMIN_REVOKED
+  TRAINER_LINKED
+  TRAINER_REVOKED
+
+  @@schema("gymkhana")
+}
+
+enum ApymFeePolicySyncStatus {
+  REQUESTED
+  SUCCEEDED
+  FAILED
+
+  @@schema("gymkhana")
+}
+
+enum GymGatewayFeeDisposition {
+  ABSORBED
+  PASSED_TO_CUSTOMER
+
+  @@schema("gymkhana")
 }
 
 enum ProgramType {
   MAINTENANCE
   BODYBUILDING
   WEIGHT_LOSS
+
+  @@schema("gymkhana")
 }
 
 enum ReminderStatus {
@@ -1089,6 +1774,8 @@ enum ReminderStatus {
   SENT
   FAILED
   CANCELLED
+
+  @@schema("gymkhana")
 }
 
 enum ReminderType {
@@ -1096,12 +1783,17 @@ enum ReminderType {
   RENEWAL_OVERDUE
   PAYMENT_PENDING
   BIRTHDAY
+  WORKOUT_REMINDER
   CUSTOM
+
+  @@schema("gymkhana")
 }
 
 enum Role {
   ADMIN
   SUB_ADMIN
+
+  @@schema("gymkhana")
 }
 
 // Track expected vs actual payments
@@ -1130,6 +1822,7 @@ model ExpectedPayment {
   @@index([status, dueDate])
   @@index([dueDate])
   @@index([billId])
+  @@schema("gymkhana")
 }
 
 // WhatsApp / outbound message logging (see schema header — related models: ReminderLog, WhatsAppSendLog)
@@ -1155,8 +1848,8 @@ model MessageLog {
   @@index([status])
   @@index([createdAt])
   @@index([phone])
+  @@schema("gymkhana")
 }
-
 
 // Attendance register upload (OCR)
 model AttendanceUpload {
@@ -1179,6 +1872,7 @@ model AttendanceUpload {
   @@index([uploadedById])
   @@index([uploadDate])
   @@index([status])
+  @@schema("gymkhana")
 }
 
 // Churn prediction scores
@@ -1201,6 +1895,7 @@ model ChurnPrediction {
   @@index([memberId])
   @@index([riskLevel])
   @@index([calculatedAt])
+  @@schema("gymkhana")
 }
 
 enum MessageStatus {
@@ -1210,6 +1905,8 @@ enum MessageStatus {
   DELIVERED
   FAILED
   RETRY
+
+  @@schema("gymkhana")
 }
 
 enum AttendanceUploadStatus {
@@ -1217,6 +1914,8 @@ enum AttendanceUploadStatus {
   PROCESSING
   COMPLETED
   FAILED
+
+  @@schema("gymkhana")
 }
 
 // WhatsApp Reminder Service
@@ -1244,6 +1943,7 @@ model ReminderLog {
   @@index([type])
   @@index([status])
   @@index([gymId, sentAt])
+  @@schema("gymkhana")
 }
 
 model ReminderTemplate {
@@ -1256,6 +1956,8 @@ model ReminderTemplate {
   isActive  Boolean         @default(true)
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
+
+  @@schema("gymkhana")
 }
 
 model ReceiptTemplate {
@@ -1267,6 +1969,8 @@ model ReceiptTemplate {
   isActive    Boolean     @default(true)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+
+  @@schema("gymkhana")
 }
 
 model WhatsAppSendLog {
@@ -1287,16 +1991,21 @@ model WhatsAppSendLog {
   @@index([memberId])
   @@index([sentAt])
   @@index([type])
+  @@schema("gymkhana")
 }
 
 enum WhatsAppSendLogType {
   BILL
   REMINDER
+
+  @@schema("gymkhana")
 }
 
 enum WhatsAppSendStatus {
   SENT
   FAILED
+
+  @@schema("gymkhana")
 }
 
 enum CommunicationChannel {
@@ -1304,11 +2013,15 @@ enum CommunicationChannel {
   SMS
   EMAIL
   IN_APP
+
+  @@schema("gymkhana")
 }
 
 enum CommunicationDirection {
   OUTBOUND
   INBOUND
+
+  @@schema("gymkhana")
 }
 
 enum CommunicationEventStatus {
@@ -1318,12 +2031,16 @@ enum CommunicationEventStatus {
   DELIVERED
   FAILED
   READ
+
+  @@schema("gymkhana")
 }
 
 enum OpportunityPriority {
   LOW
   MEDIUM
   HIGH
+
+  @@schema("gymkhana")
 }
 
 enum OpportunityStatus {
@@ -1331,6 +2048,8 @@ enum OpportunityStatus {
   CONTACTED
   RECOVERED
   LOST
+
+  @@schema("gymkhana")
 }
 
 model CommunicationEvent {
@@ -1357,51 +2076,59 @@ model CommunicationEvent {
   @@index([channel])
   @@index([status])
   @@index([createdAt])
+  @@schema("gymkhana")
 }
 
 enum PredictionLabel {
   LIKELY_TO_PAY
   AT_RISK
   UNLIKELY
+
+  @@schema("gymkhana")
 }
 
 enum InferenceSource {
   RULES
   LLM
   HYBRID
+
+  @@schema("gymkhana")
 }
 
 model Opportunity {
-  id               String              @id @default(cuid())
-  gymId            String              @db.Uuid
-  memberId         String
-  score            Float
-  amountAtRisk     Decimal             @db.Decimal(12, 2)
-  priority         OpportunityPriority
-  reasons          Json
+  id                    String              @id @default(cuid())
+  gymId                 String              @db.Uuid
+  memberId              String
+  score                 Float
+  amountAtRisk          Decimal             @db.Decimal(12, 2)
+  priority              OpportunityPriority
+  reasons               Json
   payProbability        Int                 @default(50)
   churnRisk             Int                 @default(50)
   predictionLabel       PredictionLabel     @default(AT_RISK)
   readinessModelVersion String?
   featureSnapshot       Json?
-  inferenceSource       InferenceSource       @default(RULES)
+  inferenceSource       InferenceSource     @default(RULES)
   llmAssessment         Json?
   status                OpportunityStatus   @default(OPEN)
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
-  Gym              Gym                 @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  Member           Member              @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  Gym                   Gym                 @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  Member                Member              @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@index([gymId, status, priority])
   @@index([gymId, status, predictionLabel])
   @@index([gymId, memberId])
   @@index([createdAt])
+  @@schema("gymkhana")
 }
 
 enum ReminderLogType {
   RENEWAL
   OVERDUE
   CUSTOM
+
+  @@schema("gymkhana")
 }
 
 enum ReminderLogStatus {
@@ -1409,16 +2136,22 @@ enum ReminderLogStatus {
   FAILED
   DELIVERED
   READ
+
+  @@schema("gymkhana")
 }
 
 enum ReceiptType {
   ADMISSION
   RENEWAL
+
+  @@schema("gymkhana")
 }
 
 enum PlanType {
   GYM
   PT
+
+  @@schema("gymkhana")
 }
 
 enum ClassSessionStatus {
@@ -1426,12 +2159,16 @@ enum ClassSessionStatus {
   ONGOING
   CANCELLED
   COMPLETED
+
+  @@schema("gymkhana")
 }
 
 enum ClassBookingStatus {
   CONFIRMED
   CANCELLED
   WAITLISTED
+
+  @@schema("gymkhana")
 }
 
 model GymClass {
@@ -1451,6 +2188,7 @@ model GymClass {
 
   @@index([gymId, startsAt])
   @@index([gymId, status])
+  @@schema("gymkhana")
 }
 
 model ClassBooking {
@@ -1467,6 +2205,7 @@ model ClassBooking {
   @@unique([classId, memberId])
   @@index([gymId])
   @@index([memberId])
+  @@schema("gymkhana")
 }
 
 model GymMarketplaceInstall {
@@ -1481,32 +2220,36 @@ model GymMarketplaceInstall {
 
   @@unique([gymId, slug])
   @@index([gymId])
+  @@schema("gymkhana")
 }
 
 model PaymentCheckoutLink {
-  id          String   @id @default(cuid())
-  gymId       String   @db.Uuid
+  id          String    @id @default(cuid())
+  gymId       String    @db.Uuid
   memberId    String?
-  amount      Decimal  @db.Decimal(10, 2)
-  currency    String   @default("INR")
-  provider    String   @default("razorpay")
+  amount      Decimal   @db.Decimal(10, 2)
+  currency    String    @default("INR")
+  provider    String    @default("razorpay")
   externalId  String?
   checkoutUrl String?
-  status      String   @default("created")
+  status      String    @default("created")
   expiresAt   DateTime?
-  createdAt   DateTime @default(now())
-  Gym         Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  Member      Member?  @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  Gym         Gym       @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  Member      Member?   @relation(fields: [memberId], references: [id], onDelete: SetNull)
 
   @@index([gymId])
   @@index([memberId])
   @@index([externalId])
+  @@schema("gymkhana")
 }
 
 enum GoalStatus {
   ACTIVE
   COMPLETED
   CANCELLED
+
+  @@schema("gymkhana")
 }
 
 model Goal {
@@ -1525,11 +2268,14 @@ model Goal {
   Gym          Gym        @relation(fields: [gymId], references: [id], onDelete: Cascade)
 
   @@index([gymId, status])
+  @@schema("gymkhana")
 }
 
 enum ApprovalType {
   SEND_REMINDER
   BULK_REMINDER
+
+  @@schema("gymkhana")
 }
 
 enum ApprovalStatus {
@@ -1538,6 +2284,8 @@ enum ApprovalStatus {
   REJECTED
   EXECUTED
   FAILED
+
+  @@schema("gymkhana")
 }
 
 model Approval {
@@ -1557,123 +2305,136 @@ model Approval {
 
   @@index([gymId, status])
   @@index([createdAt])
+  @@schema("gymkhana")
 }
 
 enum OfferStatus {
   DRAFT
   ACTIVE
   EXPIRED
+
+  @@schema("gymkhana")
 }
 
 model Offer {
-  id               String      @id @default(cuid())
-  gymId            String      @db.Uuid
-  name             String
-  description      String?
-  discountPercent  Decimal?    @db.Decimal(5, 2)
-  discountInr      Decimal?    @db.Decimal(10, 2)
-  validFrom        DateTime?
-  validUntil       DateTime?
-  segment          Json?
-  status           OfferStatus @default(DRAFT)
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
-  Gym              Gym         @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  id              String      @id @default(cuid())
+  gymId           String      @db.Uuid
+  name            String
+  description     String?
+  discountPercent Decimal?    @db.Decimal(5, 2)
+  discountInr     Decimal?    @db.Decimal(10, 2)
+  validFrom       DateTime?
+  validUntil      DateTime?
+  segment         Json?
+  status          OfferStatus @default(DRAFT)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  Gym             Gym         @relation(fields: [gymId], references: [id], onDelete: Cascade)
 
   @@index([gymId, status])
+  @@schema("gymkhana")
 }
 
 enum ProductCategory {
   MERCH
   SUPPLEMENT
+
+  @@schema("gymkhana")
 }
 
 model Product {
-  id                         String          @id @default(cuid())
-  gymId                      String          @db.Uuid
+  id                         String                     @id @default(cuid())
+  gymId                      String                     @db.Uuid
   name                       String
-  category                   ProductCategory @default(SUPPLEMENT)
-  priceInr                   Decimal         @db.Decimal(10, 2)
+  category                   ProductCategory            @default(SUPPLEMENT)
+  priceInr                   Decimal                    @db.Decimal(10, 2)
   description                String?
   hsnCode                    String?
-  gstRatePercent             Decimal         @default(18) @db.Decimal(5, 2)
-  priceIncludesGst           Boolean         @default(true)
+  gstRatePercent             Decimal                    @default(18) @db.Decimal(5, 2)
+  priceIncludesGst           Boolean                    @default(true)
   amazonReferenceUrl         String?
   amazonReferenceNote        String?
   amazonReferenceUpdatedAt   DateTime?
   amazonReferenceUpdatedById String?
-  isActive                   Boolean         @default(true)
-  createdAt                  DateTime        @default(now())
-  updatedAt                  DateTime        @updatedAt
-  Gym                        Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  isActive                   Boolean                    @default(true)
+  createdAt                  DateTime                   @default(now())
+  updatedAt                  DateTime                   @updatedAt
+  Gym                        Gym                        @relation(fields: [gymId], references: [id], onDelete: Cascade)
   OrderLine                  OrderLine[]
   SupplementGstInvoiceLine   SupplementGstInvoiceLine[]
 
   @@index([gymId, isActive])
+  @@schema("gymkhana")
 }
 
 enum OrderLineStatus {
   PENDING
   PAID
   CANCELLED
+
+  @@schema("gymkhana")
 }
 
 model OrderLine {
-  id                    String                @id @default(cuid())
-  gymId                 String                @db.Uuid
-  memberId              String?
-  productId             String
-  quantity              Int                   @default(1)
-  unitPriceInr          Decimal               @db.Decimal(10, 2)
-  status                OrderLineStatus       @default(PENDING)
+  id                     String                @id @default(cuid())
+  gymId                  String                @db.Uuid
+  memberId               String?
+  productId              String
+  quantity               Int                   @default(1)
+  unitPriceInr           Decimal               @db.Decimal(10, 2)
+  status                 OrderLineStatus       @default(PENDING)
   supplementGstInvoiceId String?
-  notes                 String?
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
-  Gym                   Gym                   @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  Product               Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
-  Member                Member?               @relation(fields: [memberId], references: [id], onDelete: SetNull)
-  SupplementGstInvoice  SupplementGstInvoice? @relation(fields: [supplementGstInvoiceId], references: [id], onDelete: SetNull)
+  notes                  String?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  Gym                    Gym                   @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  Product                Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  Member                 Member?               @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  SupplementGstInvoice   SupplementGstInvoice? @relation(fields: [supplementGstInvoiceId], references: [id], onDelete: SetNull)
 
   @@index([gymId, memberId])
   @@index([gymId, status])
   @@index([supplementGstInvoiceId])
+  @@schema("gymkhana")
 }
 
 enum SupplementInvoiceStatus {
   DRAFT
   ISSUED
   CANCELLED
+
+  @@schema("gymkhana")
 }
 
 model SupplementGstInvoice {
-  id                 String                    @id @default(cuid())
-  gymId              String                    @db.Uuid
+  id                 String                     @id @default(cuid())
+  gymId              String                     @db.Uuid
   invoiceNumber      String
   memberId           String?
   buyerName          String?
   buyerPhone         String?
   buyerGstin         String?
-  taxableTotalInr    Decimal                   @db.Decimal(12, 2)
-  cgstTotalInr       Decimal                   @db.Decimal(12, 2)
-  sgstTotalInr       Decimal                   @db.Decimal(12, 2)
-  igstTotalInr       Decimal                   @default(0) @db.Decimal(12, 2)
-  grandTotalInr      Decimal                   @db.Decimal(12, 2)
-  status             SupplementInvoiceStatus   @default(DRAFT)
+  taxableTotalInr    Decimal                    @db.Decimal(12, 2)
+  cgstTotalInr       Decimal                    @db.Decimal(12, 2)
+  sgstTotalInr       Decimal                    @db.Decimal(12, 2)
+  igstTotalInr       Decimal                    @default(0) @db.Decimal(12, 2)
+  grandTotalInr      Decimal                    @db.Decimal(12, 2)
+  status             SupplementInvoiceStatus    @default(DRAFT)
   placeOfSupplyState String?
   notes              String?
   issuedAt           DateTime?
   issuedById         String?
-  createdAt          DateTime                  @default(now())
-  updatedAt          DateTime                  @updatedAt
-  Gym                Gym                       @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  Member             Member?                   @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  Gym                Gym                        @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  Member             Member?                    @relation(fields: [memberId], references: [id], onDelete: SetNull)
   Lines              SupplementGstInvoiceLine[]
   OrderLines         OrderLine[]
 
   @@unique([gymId, invoiceNumber])
   @@index([gymId, status])
   @@index([memberId])
+  @@schema("gymkhana")
 }
 
 model SupplementGstInvoiceLine {
@@ -1694,6 +2455,7 @@ model SupplementGstInvoiceLine {
   Product         Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([invoiceId])
+  @@schema("gymkhana")
 }
 
 model DietPlanAssignment {
@@ -1709,6 +2471,7 @@ model DietPlanAssignment {
   Member              Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@index([gymId, memberId])
+  @@schema("gymkhana")
 }
 
 enum WhatsAppTemplateCategory {
@@ -1716,6 +2479,8 @@ enum WhatsAppTemplateCategory {
   TRIAL
   LEAD
   GENERAL
+
+  @@schema("gymkhana")
 }
 
 model WhatsAppTemplate {
@@ -1732,6 +2497,7 @@ model WhatsAppTemplate {
 
   @@unique([gymId, name])
   @@index([gymId, category])
+  @@schema("gymkhana")
 }
 
 enum WhatsAppCampaignStatus {
@@ -1739,6 +2505,8 @@ enum WhatsAppCampaignStatus {
   QUEUED
   SENT
   FAILED
+
+  @@schema("gymkhana")
 }
 
 model WhatsAppCampaign {
@@ -1754,10 +2522,11 @@ model WhatsAppCampaign {
   payload        Json?
   sentAt         DateTime?
   createdAt      DateTime               @default(now())
-  updatedAt      DateTime               @updatedAt
+  updatedAt      DateTime               @default(now()) @updatedAt
   Gym            Gym                    @relation(fields: [gymId], references: [id], onDelete: Cascade)
 
   @@index([gymId, status])
+  @@schema("gymkhana")
 }
 
 model MemberOtpChallenge {
@@ -1770,6 +2539,7 @@ model MemberOtpChallenge {
   createdAt DateTime @default(now())
 
   @@index([gymId, phone])
+  @@schema("gymkhana")
 }
 
 enum LeadSource {
@@ -1780,6 +2550,8 @@ enum LeadSource {
   INSTAGRAM
   PHONE_CALL
   OTHER
+
+  @@schema("gymkhana")
 }
 
 enum LeadStatus {
@@ -1789,27 +2561,29 @@ enum LeadStatus {
   TRIAL_DONE
   CONVERTED
   LOST
+
+  @@schema("gymkhana")
 }
 
 model Lead {
-  id                 String      @id @default(cuid())
-  gymId              String      @db.Uuid
-  name               String
-  phone              String
-  email              String?
-  source             LeadSource  @default(WEBSITE)
-  status             LeadStatus  @default(NEW)
-  notes              String?
-  followUpAt         DateTime?
-  assignedToId       String?
-  freeTrialVisitId   String?
-  convertedMemberId  String?
-  lostReason         String?
-  deletedAt          DateTime?
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
-  Gym                Gym         @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  LeadFollowUp       LeadFollowUp[]
+  id                String         @id @default(cuid())
+  gymId             String         @db.Uuid
+  name              String
+  phone             String
+  email             String?
+  source            LeadSource     @default(WEBSITE)
+  status            LeadStatus     @default(NEW)
+  notes             String?
+  followUpAt        DateTime?
+  assignedToId      String?
+  freeTrialVisitId  String?
+  convertedMemberId String?
+  lostReason        String?
+  deletedAt         DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  Gym               Gym            @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  LeadFollowUp      LeadFollowUp[]
 
   @@index([gymId, status])
   @@index([gymId, phone])
@@ -1817,40 +2591,43 @@ model Lead {
   @@index([gymId, status, createdAt])
   @@index([createdAt])
   @@index([deletedAt])
+  @@schema("gymkhana")
 }
 
 model LeadFollowUp {
-  id            String          @id @default(cuid())
-  gymId         String          @db.Uuid
-  leadId        String
-  userId        String?
-  method        FollowUpMethod  @default(CALL)
-  scheduleDate  DateTime        @db.Date
-  outcome       String?
-  status        FollowUpStatus  @default(PENDING)
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-  Gym           Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  Lead          Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  User          User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  id           String         @id @default(cuid())
+  gymId        String         @db.Uuid
+  leadId       String
+  userId       String?
+  method       FollowUpMethod @default(CALL)
+  scheduleDate DateTime       @db.Date
+  outcome      String?
+  status       FollowUpStatus @default(PENDING)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  Gym          Gym            @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  Lead         Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  User         User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([gymId])
   @@index([leadId])
   @@index([scheduleDate])
   @@index([status])
+  @@schema("gymkhana")
 }
 
 model PasswordResetToken {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  tokenHash String   @unique
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
-  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  User      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([expiresAt])
+  @@schema("gymkhana")
 }
 
 model StaffNotification {
@@ -1867,18 +2644,23 @@ model StaffNotification {
   @@index([gymId, userId])
   @@index([userId, readAt])
   @@index([createdAt])
+  @@schema("gymkhana")
 }
 
 enum AdminTaskPriority {
   HIGH
   MEDIUM
   LOW
+
+  @@schema("gymkhana")
 }
 
 enum AdminTaskStatus {
   PENDING
   RESOLVED
   DISMISSED
+
+  @@schema("gymkhana")
 }
 
 model AdminTask {
@@ -1900,6 +2682,7 @@ model AdminTask {
   @@index([gymId, type, status])
   @@index([gymId, priority])
   @@index([createdAt])
+  @@schema("gymkhana")
 }
 
 model DailyStats {
@@ -1928,6 +2711,7 @@ model DailyStats {
   @@unique([gymId, statDate])
   @@index([gymId, statDate])
   @@index([updatedAt])
+  @@schema("gymkhana")
 }
 
 enum ErrorLogSource {
@@ -1936,6 +2720,8 @@ enum ErrorLogSource {
   CRON
   INNGEST
   PRISMA
+
+  @@schema("gymkhana")
 }
 
 model ErrorLog {
@@ -1957,6 +2743,7 @@ model ErrorLog {
   @@index([source, createdAt])
   @@index([code])
   @@index([createdAt])
+  @@schema("gymkhana")
 }
 
 /// Transactional outbox for domain events (see src/lib/platform/outbox.ts).
@@ -1971,4 +2758,5 @@ model OutboxEvent {
   @@index([publishedAt, createdAt])
   @@index([gymId])
   @@index([type])
+  @@schema("gymkhana")
 }

@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import { memberBelongsToGym, userCanAccessGym } from "@/lib/gym-scope";
+import { prisma, withRlsContextTransaction } from "@/lib/prisma";
+import { ensureUserLinkedToDemoAccount, memberBelongsToGym, userCanAccessGym } from "@/lib/gym-scope";
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
@@ -10,7 +10,12 @@ jest.mock("@/lib/prisma", () => ({
     accountMembership: { findFirst: jest.fn() },
     user: { findUnique: jest.fn() },
   },
+  withRlsContextTransaction: jest.fn(),
 }));
+
+const createDemoMembership = jest.fn();
+(withRlsContextTransaction as jest.Mock).mockImplementation(async (_context, callback) =>
+  callback({ accountMembership: { createMany: createDemoMembership } }));
 
 describe("memberBelongsToGym", () => {
   it("returns true when member exists in gym", async () => {
@@ -45,5 +50,28 @@ describe("userCanAccessGym", () => {
     await expect(
       userCanAccessGym("user-1", "00000000-0000-4000-8000-000000000001"),
     ).resolves.toBe(false);
+  });
+});
+
+
+describe("ensureUserLinkedToDemoAccount", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it("creates demo membership inside the scoped provisioning transaction", async () => {
+    await ensureUserLinkedToDemoAccount("user-1");
+
+    expect(withRlsContextTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "account_provisioning",
+        accountId: expect.any(String),
+        gymId: expect.any(String),
+        userId: "user-1",
+      }),
+      expect.any(Function),
+    );
+    expect(createDemoMembership).toHaveBeenCalledWith({
+      data: [{ userId: "user-1", accountId: "a0000000-0000-4000-8000-000000000001", role: "ADMIN" }],
+      skipDuplicates: true,
+    });
   });
 });

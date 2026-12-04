@@ -1,4 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
+import os from 'node:os';
+import path from 'node:path';
+
+// Next dev watches the repository. Keep Playwright's traces, screenshots,
+// reports and output outside that tree so test artifacts cannot trigger HMR.
+const playwrightOutput = path.resolve(
+  process.env.PLAYWRIGHT_OUTPUT_DIR ??
+    path.join(os.tmpdir(), 'apym-gymkhana-playwright', String(process.pid)),
+);
 
 export default defineConfig({
   testDir: './e2e',
@@ -9,7 +18,10 @@ export default defineConfig({
   timeout: 30_000,
   globalTimeout: process.env.CI ? 600_000 : undefined,
   expect: { timeout: 10_000 },
-  reporter: process.env.CI ? 'github' : 'html',
+  reporter: process.env.CI
+    ? 'github'
+    : [['html', { outputFolder: path.join(playwrightOutput, 'report'), open: 'never' }]],
+  outputDir: path.join(playwrightOutput, 'results'),
   use: {
     // Prefer explicit BASE_URL (e.g. Vercel). Default matches webServer so local `npm run test:e2e` works.
     baseURL: process.env.BASE_URL || 'http://localhost:3000',

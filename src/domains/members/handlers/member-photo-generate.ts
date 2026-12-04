@@ -43,7 +43,7 @@ export async function generateMemberPhotoHandler(request: NextRequest) {
   });
   if (!member) return ApiErrors.notFound("Member not found");
 
-  const photo = buildMemberAvatarUrl(member.name, member.id);
+  const photo = buildMemberAvatarUrl(member.name);
 
   const updated = await prisma.member.update({
     where: { id: member.id },

@@ -5,6 +5,7 @@ import { SWRConfig } from "swr";
 import { ThemeProvider } from "@/contexts/theme-context";
 import { NextIntlClientProvider } from "next-intl";
 import type { Locale } from "@/lib/i18n";
+import { DEFAULT_TIME_ZONE } from "@/i18n/format";
 
 const swrConfig = {
   revalidateOnFocus: false,
@@ -25,7 +26,7 @@ export function Providers({
   return (
     <SWRConfig value={swrConfig}>
       <ThemeProvider>
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        <NextIntlClientProvider locale={locale} timeZone={DEFAULT_TIME_ZONE} messages={messages}>
           <SessionProvider>{children}</SessionProvider>
         </NextIntlClientProvider>
       </ThemeProvider>

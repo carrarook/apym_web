@@ -71,6 +71,7 @@ export default function SettingsPage() {
   });
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
+  const [gymProfileLoaded, setGymProfileLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [planForm, setPlanForm] = useState<PlanFormData | null>(null);
   const [deletingPlanId, setDeletingPlanId] = useState<string | null>(null);
@@ -127,6 +128,7 @@ export default function SettingsPage() {
           chargeTaxPercent: data.chargeTaxPercent ?? 0,
           chargeDiscountPresets: (data.chargeDiscountPresets ?? []).join(", "),
         });
+        setGymProfileLoaded(true);
       }
     } catch {
       // use defaults
@@ -363,7 +365,7 @@ export default function SettingsPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <Label htmlFor="gymName"><LocalizedText id="9ed77c8abd14" leading={""} trailing={""} /></Label>
-                  <Input id="gymName" value={gymProfile.name} onChange={(e) => setGymProfile({ ...gymProfile, name: e.target.value })} className="mt-1" />
+                  <Input id="gymName" value={gymProfile.name} disabled={!gymProfileLoaded || saving} onChange={(e) => setGymProfile((current) => ({ ...current, name: e.target.value }))} className="mt-1" />
                 </div>
                 <div>
                   <Label htmlFor="currencyCode"><LocalizedText id="28a6fbbe9d2e" leading={""} trailing={""} /></Label>
@@ -383,7 +385,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="md:col-span-2">
                   <Label htmlFor="logoUrl"><LocalizedText id="523eeafcdf89" leading={""} trailing={""} /></Label>
-                  <Input id="logoUrl" value={gymProfile.logoUrl} onChange={(e) => setGymProfile({ ...gymProfile, logoUrl: e.target.value })} className="mt-1" placeholder="https://..." />
+                  <Input id="logoUrl" value={gymProfile.logoUrl} disabled={!gymProfileLoaded || saving} onChange={(e) => setGymProfile((current) => ({ ...current, logoUrl: e.target.value }))} className="mt-1" placeholder="https://..." />
                 </div>
                 <div>
                   <Label htmlFor="fyStart"><LocalizedText id="dc7bafb5b6cf" leading={""} trailing={""} /></Label>
@@ -419,7 +421,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </div>
-              <Button onClick={saveGymProfile} disabled={saving}>
+              <Button onClick={saveGymProfile} disabled={saving || !gymProfileLoaded}>
                 {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
                 <LocalizedText id="b792b3a0e1bf" leading={""} trailing={"\n              "} /></Button>
             </CardContent>

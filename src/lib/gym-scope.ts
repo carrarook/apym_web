@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma, withRlsContextTransaction } from "@/lib/prisma";
 import {
   DEFAULT_DEMO_ACCOUNT_ID,
   DEFAULT_DEMO_GYM_ID,
@@ -120,19 +120,13 @@ export async function userCanAccessGym(userId: string, gymId: string): Promise<b
  * Do not call from production code paths without that guard.
  */
 export async function ensureUserLinkedToDemoAccount(userId: string): Promise<void> {
-  await prisma.user.updateMany({
-    where: { id: userId, accountId: null },
-    data: { accountId: DEFAULT_DEMO_ACCOUNT_ID },
-  });
-  await prisma.accountMembership.upsert({
-    where: {
-      userId_accountId: { userId, accountId: DEFAULT_DEMO_ACCOUNT_ID },
-    },
-    create: {
-      userId,
-      accountId: DEFAULT_DEMO_ACCOUNT_ID,
-      role: "ADMIN",
-    },
-    update: { isActive: true },
-  });
+  await withRlsContextTransaction({
+    kind: "account_provisioning",
+    accountId: DEFAULT_DEMO_ACCOUNT_ID,
+    gymId: DEFAULT_DEMO_GYM_ID,
+    userId,
+  }, (tx) => tx.accountMembership.createMany({
+    data: [{ userId, accountId: DEFAULT_DEMO_ACCOUNT_ID, role: "ADMIN" }],
+    skipDuplicates: true,
+  }));
 }

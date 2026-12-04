@@ -1,4 +1,5 @@
 "use client";
+import { useGymCurrencyFormatter } from "@/contexts/gym-currency-context";
 
 import { useTranslations as useStaticUiTranslations } from "next-intl";
 import { LocalizedText } from "@/components/i18n/localized-text";
@@ -6,7 +7,7 @@ import { STATIC_UI_KEYS } from "@/lib/i18n/static-keys";
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import useSWR, { mutate as globalMutate } from "swr";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 import { createLogger } from "@/lib/logger";
 import { triggerPaymentUpdate } from "@/lib/sidebar-events";
@@ -37,6 +38,7 @@ interface Payment {
   amount: number;
   method: PaymentMethod;
   status: PaymentStatus;
+  source: "MANUAL" | "WHATSAPP" | "BULK_IMPORT" | "APYM" | null;
   reference: string | null;
   notes: string | null;
   packageDuration: string | null;
@@ -186,6 +188,7 @@ function PaymentTagsCell({
 }
 
 export default function PaymentsPage() {
+  const formatCurrency = useGymCurrencyFormatter();
   const tStatic = useStaticUiTranslations("static");
   const router = useRouter();
   const { data: session } = useSession();
@@ -289,6 +292,7 @@ export default function PaymentsPage() {
       PENDING: "bg-yellow-100 text-yellow-800 border-yellow-200",
       FAILED: "bg-red-100 text-red-800 border-red-200",
       REFUNDED: "bg-muted text-foreground border-border",
+      DISPUTED: "bg-orange-100 text-orange-800 border-orange-200",
     };
     return styles[status] || styles.COMPLETED;
   };
@@ -595,7 +599,7 @@ export default function PaymentsPage() {
                     </span>
                     <PaymentTagsCell payment={payment} paymentDetails={paymentDetails} onUpdate={() => fetchPayments()} />
                   </div>
-                  <div className="text-xs text-muted-foreground mt-1.5">{formatDate(payment.receivedAt)} · {payment.User.name}</div>
+                  <div className="text-xs text-muted-foreground mt-1.5">{formatDate(payment.receivedAt)} · {payment.User?.name ?? (payment.source === "APYM" ? "APYM" : "—")}</div>
                 </div>
               );
             })}
@@ -658,7 +662,7 @@ export default function PaymentsPage() {
                       </td>
                       <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap hidden xl:table-cell">
                         <div className="text-xs sm:text-sm text-muted-foreground font-medium">
-                          {payment.User.name}
+                          {payment.User?.name ?? (payment.source === "APYM" ? "APYM" : "—")}
                         </div>
                       </td>
                       <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap">

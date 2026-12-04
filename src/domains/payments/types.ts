@@ -7,10 +7,12 @@ export type PaymentMethodValue =
   | "CASH"
   | "MIXED"
   | "CARD"
+  | "PIX"
   | "BANK_TRANSFER"
   | "OTHER";
 
-export type PaymentStatusValue = "PENDING" | "COMPLETED" | "FAILED" | "REFUNDED";
+export type PaymentStatusValue = "PENDING" | "COMPLETED" | "FAILED" | "REFUNDED" | "DISPUTED";
+export type PaymentSourceValue = "MANUAL" | "WHATSAPP" | "BULK_IMPORT" | "APYM" | null;
 
 export interface PaymentDTO {
   id: string;
@@ -21,10 +23,11 @@ export interface PaymentDTO {
   paymentDate: Date;
   receivedAt: Date;
   status: PaymentStatusValue;
+  source: PaymentSourceValue;
   planId: string;
   notes: string | null;
   reference: string | null;
-  recordedByUserId: string;
+  recordedByUserId: string | null;
   createdAt: Date;
 }
 
@@ -95,6 +98,7 @@ export interface PaymentListItemDTO {
   amount: number;
   method: PaymentMethodValue;
   status: PaymentStatusValue;
+  source: PaymentSourceValue;
   reference: string | null;
   notes: string | null;
   packageDuration: string | null;
@@ -114,7 +118,7 @@ export interface PaymentListItemDTO {
   User: {
     id: string;
     name: string;
-  };
+  } | null;
 }
 
 export interface PaymentListStatsDTO {

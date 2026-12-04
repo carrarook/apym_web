@@ -162,6 +162,7 @@ export async function admitMemberWithPayment(
   }
 
   await logAction(ctx.userId, "member_created", "Member", member.id, {
+    gymId: ctx.gymId,
     name: member.name,
     phone: member.phone,
   });
