@@ -4,6 +4,8 @@ import { createBillHandler } from "@/domains/billing/handlers/create-bill";
 import { listBillsHandler } from "@/domains/billing/handlers/list-bills";
 import { auth } from "@/lib/auth";
 import { ApiErrors } from "@/lib/api-handler";
+import { requireGymPermissionForRequest, runWithGymAuthorizationContext } from "@/lib/security/gym-authorization";
+import { PermissionError } from "@/lib/permissions";
 
 export async function POST(request: NextRequest) {
   const rl = withRateLimit(request, "strict");
@@ -18,5 +20,11 @@ export async function GET(request: NextRequest) {
   if (rl) return rl;
   const session = await auth();
   if (!session?.user?.id) return ApiErrors.unauthorized();
-  return listBillsHandler(request);
+  try {
+    const authorization = await requireGymPermissionForRequest(session, request, "canViewPayments");
+    return runWithGymAuthorizationContext(authorization, () => listBillsHandler(request));
+  } catch (error) {
+    if (error instanceof PermissionError) return ApiErrors.permissionDenied("canViewPayments");
+    throw error;
+  }
 }

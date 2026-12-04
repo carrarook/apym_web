@@ -9,6 +9,7 @@ import {
   readRequestedAccountIdFromRequest,
   resolveAccountIdForUser,
 } from "@/lib/account-scope";
+import { runWithTenantDatabaseContext } from "@/lib/tenant-db-context";
 import type { NextRequest } from "next/server";
 
 /**
@@ -45,24 +46,29 @@ async function resolveAccountIdForGymListing(
  * Gyms visible in the selected account. Authorization still rechecks membership per request.
  */
 export async function listGymsForUser(userId: string, request?: NextRequest) {
-  const accountId = await resolveAccountIdForGymListing(userId, request);
-  if (accountId) {
+  return runWithTenantDatabaseContext({
+    kind: "identity_login",
+    userId,
+    loginIdentifier: userId,
+  }, async () => {
+    const accountId = await resolveAccountIdForGymListing(userId, request);
+    if (accountId) {
+      return prisma.gym.findMany({
+        where: { accountId },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, address: true },
+      });
+    }
+
+    if (!isDemoModeEnabled()) {
+      return [];
+    }
     return prisma.gym.findMany({
-      where: { accountId },
+      where: { id: DEFAULT_DEMO_GYM_ID },
       orderBy: { name: "asc" },
       select: { id: true, name: true, address: true },
     });
-  }
-
-  if (!isDemoModeEnabled()) {
-    return [];
-  }
-  const fallback = await prisma.gym.findMany({
-    where: { id: DEFAULT_DEMO_GYM_ID },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, address: true },
   });
-  return fallback;
 }
 
 /**

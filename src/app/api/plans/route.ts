@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { gymRequestHasPermission } from "@/lib/security/gym-authorization";
+import { gymRequestHasPermission, requireGymPermissionForRequest, runWithGymAuthorizationContext } from "@/lib/security/gym-authorization";
+import { PermissionError } from "@/lib/permissions";
 import { cachedJson } from "@/lib/api-cache";
 import { listPlansHandler } from "@/domains/memberships/handlers/list-plans";
 import { getPlanQueries } from "@/domains/memberships/adapters";
@@ -22,17 +23,22 @@ export async function GET(request: NextRequest) {
 
   try {
     const session = await auth();
-    if (!session) {
+    if (!session?.user?.id) {
       return ApiErrors.unauthorized();
     }
+    const authorization = await requireGymPermissionForRequest(session, request, "canRegisterMembers");
 
-    const response = await listPlansHandler(request, getPlanQueries());
+    const response = await runWithGymAuthorizationContext(
+      authorization,
+      () => listPlansHandler(request, getPlanQueries()),
+    );
     if (!response.ok) {
       return response;
     }
     const plans = await response.json();
     return cachedJson(plans);
   } catch (error) {
+    if (error instanceof PermissionError) return ApiErrors.permissionDenied("canRegisterMembers");
     logger.error("Error fetching plans:", error as Error);
     return ApiErrors.internal("Failed to fetch plans");
   }

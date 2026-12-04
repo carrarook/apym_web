@@ -3,6 +3,7 @@ import { randomBytes } from "crypto";
 import type { User } from "@prisma/client";
 import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { runWithTenantDatabaseContext } from "@/lib/tenant-db-context";
 
 export function normalizeAuthEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -68,15 +69,19 @@ export async function provisionOwnerAccount(
 export async function findUserByLoginIdentifier(identifier: string) {
   const trimmed = identifier.trim();
   const normalizedEmail = trimmed.includes("@") ? normalizeAuthEmail(trimmed) : null;
+  const loginIdentifier = normalizedEmail ?? trimmed;
 
-  return prisma.user.findFirst({
-    where: {
-      OR: [
-        { contactNumber: trimmed },
-        ...(normalizedEmail
-          ? [{ email: normalizedEmail }, { contactNumber: contactNumberForEmail(normalizedEmail) }]
-          : []),
-      ],
-    },
-  });
+  return runWithTenantDatabaseContext(
+    { kind: "identity_login", loginIdentifier },
+    async () => await prisma.user.findFirst({
+      where: {
+        OR: [
+          { contactNumber: trimmed },
+          ...(normalizedEmail
+            ? [{ email: normalizedEmail }, { contactNumber: contactNumberForEmail(normalizedEmail) }]
+            : []),
+        ],
+      },
+    }),
+  );
 }

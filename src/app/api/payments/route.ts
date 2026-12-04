@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
-import { requireGymPermissionForRequest } from "@/lib/security/gym-authorization";
+import { requireGymPermissionForRequest, runWithGymAuthorizationContext } from "@/lib/security/gym-authorization";
 import { cachedJson } from "@/lib/api-cache";
 import { listPaymentsHandler } from "@/domains/payments/handlers/list-payments";
 import { createPaymentHandler } from "@/domains/payments/handlers/create-payment";
@@ -20,8 +20,11 @@ export async function GET(request: NextRequest) {
   try {
     const session = await auth();
     if (!session) return ApiErrors.unauthorized();
-    await requireGymPermissionForRequest(session, request, "canViewPayments");
-    const response = await listPaymentsHandler(request, getPaymentQueries());
+    const authorization = await requireGymPermissionForRequest(session, request, "canViewPayments");
+    const response = await runWithGymAuthorizationContext(
+      authorization,
+      () => listPaymentsHandler(request, getPaymentQueries()),
+    );
     if (!response.ok) return response;
     return cachedJson(await response.json());
   } catch (error) {

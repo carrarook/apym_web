@@ -37,6 +37,7 @@ import { NavUser } from "@/components/nav-user"
 import { WhatsAppStatusButton } from "@/components/whatsapp-status-button"
 import { useSidebarCounts } from "@/hooks/use-sidebar-counts"
 import { useAssumeEmployeeView } from "@/hooks/use-assume-employee-view"
+import { translateSidebarLabel } from "@/lib/sidebar-navigation"
 import {
   Sidebar,
   SidebarContent,
@@ -249,13 +250,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }
   const translatedGroups = navGroups.map((group) => ({
     ...group,
-    label: t(`groups.${groupKeys[group.label] ?? group.label}`),
+    label: translateSidebarLabel(group.label, groupKeys, (key) => t(`groups.${key}`)),
     items: group.items.map((item) => ({
       ...item,
-      title: t(`items.${itemKeys[item.title] ?? item.title}`),
+      title: translateSidebarLabel(item.title, itemKeys, (key) => t(`items.${key}`)),
       items: "items" in item ? item.items?.map((subItem) => ({
         ...subItem,
-        title: t(`items.${itemKeys[subItem.title] ?? subItem.title}`),
+        title: translateSidebarLabel(subItem.title, itemKeys, (key) => t(`items.${key}`)),
       })) : undefined,
     })),
   }))

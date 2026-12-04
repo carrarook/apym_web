@@ -289,7 +289,7 @@ export default async function DashboardPage() {
         />
         <StatCard
           title={tStatic("a9a9e5ba3e46")}
-          value={Number(stats.todayCollection) === 0 ? tStatic("4901d0c87ab3") : formatGymCurrency(Number(stats.todayCollection))}
+          value={formatGymCurrency(Number(stats.todayCollection))}
           icon={TrendingUp}
           variant={Number(stats.todayCollection) > 0 ? "success" : "default"}
         />

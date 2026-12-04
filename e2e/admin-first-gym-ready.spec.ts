@@ -9,10 +9,14 @@ test("synthetic gym owner can admit a student and open admin lists", async ({ pa
   expect(password, "E2E_PASSWORD must be supplied from the isolated test environment").toBeTruthy();
 
   const runtimeErrors: string[] = [];
+  const missingMessages: string[] = [];
   const failedHttp: string[] = [];
   const externalRequests: string[] = [];
   const appOrigin = new URL(process.env.BASE_URL ?? "http://localhost:3000").origin;
   page.on("pageerror", (error) => runtimeErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.text().includes("MISSING_MESSAGE")) missingMessages.push(message.text());
+  });
   page.on("request", (request) => {
     const url = new URL(request.url());
     if ((url.protocol === "http:" || url.protocol === "https:") && url.origin !== appOrigin) {
@@ -35,7 +39,7 @@ test("synthetic gym owner can admit a student and open admin lists", async ({ pa
   const membersResponsePromise = page.waitForResponse((response) =>
     response.request().method() === "GET" && new URL(response.url()).pathname === "/api/members",
   );
-  await page.getByRole("link", { name: /^alunos/i }).first().click();
+  await page.locator('a[href="/dashboard/members"]:visible').first().click();
   await page.waitForURL(/\/dashboard\/members$/, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Alunos" })).toBeVisible();
   const membersResponse = await membersResponsePromise;
@@ -55,14 +59,15 @@ test("synthetic gym owner can admit a student and open admin lists", async ({ pa
   const studentPhone = `555${suffix}`;
   await page.locator('form input[type="text"]').first().fill(studentName);
   await page.locator('form input[type="tel"]').first().fill(studentPhone);
-  await page.locator("form select").nth(1).selectOption("monthly");
-  await expect(page.locator('form input[type="number"]').first()).toHaveValue("1000");
+  await page.locator('form input[type="number"]').nth(0).fill("1000");
+  await expect(page.getByText(/O plano é atribuído automaticamente a partir do valor total pago na admissão/i)).toBeVisible();
 
   const createResponsePromise = page.waitForResponse((response) =>
     response.request().method() === "POST" && new URL(response.url()).pathname === "/api/members",
   );
   const memberDetailResponsePromise = page.waitForResponse((response) =>
-    response.request().method() === "GET" && new URL(response.url()).pathname.startsWith("/api/members/"),
+    response.status() === 200 && response.request().method() === "GET"
+      && /^\/api\/members\/[^/]+$/.test(new URL(response.url()).pathname),
   );
   await page.getByRole("button", { name: "Cadastrar aluno" }).click();
   const createResponse = await createResponsePromise;
@@ -72,11 +77,12 @@ test("synthetic gym owner can admit a student and open admin lists", async ({ pa
   expect(memberDetailResponse.status()).toBe(200);
   await expect(page.getByText(studentName, { exact: true }).first()).toBeVisible();
 
-  await page.getByRole("link", { name: /renovações/i }).first().click();
+  await page.locator('a[href="/dashboard/renewals"]:visible').first().click();
   await page.waitForURL(/\/dashboard\/renewals$/, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Renovações" })).toBeVisible();
 
   expect(runtimeErrors).toEqual([]);
+  expect(missingMessages).toEqual([]);
   expect(failedHttp).toEqual([]);
   expect(externalRequests).toEqual([]);
 });

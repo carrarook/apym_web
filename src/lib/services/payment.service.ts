@@ -268,18 +268,28 @@ export async function createPayment(
       }
     }
 
-    // Log action asynchronously without blocking (fire and forget)
-    logAction(userId, "payment_created", "Payment", payment.id, {
-      gymId,
-      memberId,
-      amount,
-      paymentMethod,
-      paymentDate: payment.paymentDate
-        ? payment.paymentDate.toISOString().split("T")[0]
-        : payment.receivedAt.toISOString().split("T")[0],
-      planId,
-      recordOnly,
-    }).catch((err) => logger.error("Audit log error:", err));
+    // The payment write may be inside a caller-owned transaction. Use that same
+    // client so transaction-local tenant settings remain in force for the audit row.
+    await db.auditLog.create({
+      data: {
+        userId,
+        gymId,
+        action: "payment_created",
+        entityType: "Payment",
+        entityId: payment.id,
+        details: {
+          gymId,
+          memberId,
+          amount,
+          paymentMethod,
+          paymentDate: payment.paymentDate
+            ? payment.paymentDate.toISOString().split("T")[0]
+            : payment.receivedAt.toISOString().split("T")[0],
+          planId,
+          recordOnly,
+        },
+      },
+    });
 
     return { payment, membership, wasExtended };
   };

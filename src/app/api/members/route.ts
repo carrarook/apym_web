@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { requireGymPermissionForRequest } from "@/lib/security/gym-authorization";
+import { requireGymPermissionForRequest, runWithGymAuthorizationContext } from "@/lib/security/gym-authorization";
 import { cachedJson } from "@/lib/api-cache";
 import { listMembersHandler } from "@/domains/members/handlers/list-members";
 import { admitMemberHandler } from "@/domains/members/handlers/admit-member";
@@ -68,9 +68,12 @@ export async function POST(request: NextRequest) {
       return ApiErrors.unauthorized();
     }
 
-    await requireGymPermissionForRequest(session, request, "canRegisterMembers");
+    const authorization = await requireGymPermissionForRequest(session, request, "canRegisterMembers");
 
-    const response = await admitMemberHandler(request);
+    const response = await runWithGymAuthorizationContext(
+      authorization,
+      () => admitMemberHandler(request),
+    );
     const data = await response.json().catch(() => ({}));
 
     if (response.status === 201) {

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
-import { requireGymPermissionForRequest } from "@/lib/security/gym-authorization";
+import { requireGymPermissionForRequest, runWithGymAuthorizationContext } from "@/lib/security/gym-authorization";
 import { getMemberHandler } from "@/domains/members/handlers/get-member";
 import { updateMemberHandler } from "@/domains/members/handlers/update-member";
 import { deleteMemberHandler } from "@/domains/members/handlers/delete-member";
@@ -44,7 +44,10 @@ export async function GET(
     if (!hasPermission(authorization, "canViewMembers")) {
       return ApiErrors.permissionDenied("canViewMembers");
     }
-    const response = await getMemberHandler(request, { id }, getMemberQueries());
+    const response = await runWithGymAuthorizationContext(
+      authorization,
+      () => getMemberHandler(request, { id }, getMemberQueries()),
+    );
     if (!response.ok) return response;
     const member = await response.json();
     return successResponse(member);

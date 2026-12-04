@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { MemberStatus, Membership, Prisma } from "@prisma/client";
 import { todayIST, addDaysIST, toDateOnlyIST } from "@/lib/date-only";
 import { BUSINESS_RULES, getMembershipDuration } from "@/lib/business-rules";
-import { logAction } from "@/lib/audit-logger";
 
 type DbClient = Prisma.TransactionClient | typeof prisma;
 
@@ -169,38 +168,47 @@ export async function createOrExtendMembership(
       },
     });
 
-    // Log status transitions asynchronously (fire and forget)
+    // Write audit records through the active transaction so its local tenant
+    // settings are applied and the rows remain scoped to this gym.
     if (previousStatus && previousStatus !== MemberStatus.ACTIVE) {
-      logAction(
-        userId,
-        "member_status_changed",
-        "Member",
-        memberId,
-        {
-          previousStatus,
-          newStatus: "ACTIVE",
-          trigger: "payment",
-          reason: "Member activated via payment",
-        }
-      ).catch(() => {});
+      await db.auditLog.create({
+        data: {
+          userId,
+          gymId,
+          action: "member_status_changed",
+          entityType: "Member",
+          entityId: memberId,
+          details: {
+            gymId,
+            previousStatus,
+            newStatus: "ACTIVE",
+            trigger: "payment",
+            reason: "Member activated via payment",
+          },
+        },
+      });
     }
 
-    logAction(
-      userId,
-      wasExtended ? "membership_extended" : "membership_created",
-      "Membership",
-      membership.id,
-      {
-        memberId,
-        planId: plan.id,
-        planName: plan.name,
-        startDate: startDate.toISOString().split("T")[0],
-        endDate: endDate.toISOString().split("T")[0],
-        durationDays,
-        amount,
-        wasExtended,
-      }
-    ).catch(() => {});
+    await db.auditLog.create({
+      data: {
+        userId,
+        gymId,
+        action: wasExtended ? "membership_extended" : "membership_created",
+        entityType: "Membership",
+        entityId: membership.id,
+        details: {
+          gymId,
+          memberId,
+          planId: plan.id,
+          planName: plan.name,
+          startDate: startDate.toISOString().split("T")[0],
+          endDate: endDate.toISOString().split("T")[0],
+          durationDays,
+          amount,
+          wasExtended,
+        },
+      },
+    });
 
     return {
       membership,

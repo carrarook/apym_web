@@ -1,13 +1,12 @@
 import { createApiHandler } from "@/lib/api-handler";
-import { requireApiGymId } from "@/lib/api/gym-context";
 import { listOverdueRenewalWindow } from "@/domains/collections/handlers/list-overdue-renewal-window";
-import { NextResponse } from "next/server";
+import { requireGymPermissionForRequest, runWithGymAuthorizationContext } from "@/lib/security/gym-authorization";
 
 export const GET = createApiHandler(
   async (request, { session }) => {
-    const gymId = await requireApiGymId(session, request);
-    if (gymId instanceof NextResponse) return gymId;
-    return listOverdueRenewalWindow(gymId);
+    const authorization = await requireGymPermissionForRequest(session, request, "canViewRenewals");
+    const gymId = authorization.gymId;
+    return runWithGymAuthorizationContext(authorization, () => listOverdueRenewalWindow(gymId));
   },
   { rateLimit: "moderate" },
 );
