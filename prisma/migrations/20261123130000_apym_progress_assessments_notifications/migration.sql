@@ -1,9 +1,9 @@
 -- APYM-12/14 canonical assessments, S2S identity projection, typed notification outbox.
 -- Local forward-only migration. Never apply this file remotely without separate approval.
 
-ALTER TYPE gymkhana."ApymIdentityLinkAction" ADD VALUE IF NOT EXISTS TRAINER_LINKED;
-ALTER TYPE gymkhana."ApymIdentityLinkAction" ADD VALUE IF NOT EXISTS TRAINER_REVOKED;
-ALTER TYPE gymkhana."ReminderType" ADD VALUE IF NOT EXISTS WORKOUT_REMINDER;
+ALTER TYPE gymkhana."ApymIdentityLinkAction" ADD VALUE IF NOT EXISTS 'TRAINER_LINKED';
+ALTER TYPE gymkhana."ApymIdentityLinkAction" ADD VALUE IF NOT EXISTS 'TRAINER_REVOKED';
+ALTER TYPE gymkhana."ReminderType" ADD VALUE IF NOT EXISTS 'WORKOUT_REMINDER';
 
 ALTER TABLE gymkhana."ApymAdminIdentityLink" ADD COLUMN "version" integer NOT NULL DEFAULT 1;
 ALTER TABLE gymkhana."ApymMemberIdentityLink" ADD COLUMN "version" integer NOT NULL DEFAULT 1;
@@ -16,8 +16,8 @@ CREATE INDEX "ApymIdentityLinkAudit_trainerUserId_createdAt_idx"
   ON gymkhana."ApymIdentityLinkAudit"("trainerUserId", "createdAt");
 
 CREATE TYPE gymkhana."PhysicalAssessmentMetric" AS ENUM (
-  height, body_weight, body_fat_percentage, chest_circumference,
-  waist_circumference, hip_circumference, arm_circumference, thigh_circumference
+  'height', 'body_weight', 'body_fat_percentage', 'chest_circumference',
+  'waist_circumference', 'hip_circumference', 'arm_circumference', 'thigh_circumference'
 );
 
 CREATE TABLE gymkhana."MemberPhysicalAssessment" (
@@ -53,10 +53,10 @@ CREATE TABLE gymkhana."MemberPhysicalAssessmentMeasurement" (
   "unit" varchar(16) NOT NULL,
   CONSTRAINT "MemberPhysicalAssessmentMeasurement_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "MemberPhysicalAssessmentMeasurement_metric_value_check" CHECK (
-    ("metric" = height AND "unit" = cm AND "value" BETWEEN 50 AND 250) OR
-    ("metric" = body_weight AND "unit" = kg AND "value" BETWEEN 10 AND 400) OR
-    ("metric" = body_fat_percentage AND "unit" = percent AND "value" BETWEEN 1 AND 80) OR
-    ("metric" IN (chest_circumference,waist_circumference,hip_circumference,arm_circumference,thigh_circumference) AND "unit" = cm AND "value" BETWEEN 5 AND 200)
+    ("metric" = 'height' AND "unit" = 'cm' AND "value" BETWEEN 50 AND 250) OR
+    ("metric" = 'body_weight' AND "unit" = 'kg' AND "value" BETWEEN 10 AND 400) OR
+    ("metric" = 'body_fat_percentage' AND "unit" = 'percent' AND "value" BETWEEN 1 AND 80) OR
+    ("metric" IN ('chest_circumference','waist_circumference','hip_circumference','arm_circumference','thigh_circumference') AND "unit" = 'cm' AND "value" BETWEEN 5 AND 200)
   )
 );
 CREATE UNIQUE INDEX "MemberPhysicalAssessmentMeasurement_assessmentId_metric_key" ON gymkhana."MemberPhysicalAssessmentMeasurement"("assessmentId", "metric");
@@ -113,8 +113,8 @@ GRANT SELECT, INSERT, UPDATE ON gymkhana."ApymIntegrationOutbox" TO gymkhana_run
 CREATE POLICY apym_physical_assessment_read ON gymkhana."MemberPhysicalAssessment"
   FOR SELECT TO gymkhana_runtime USING (
     "gymId" = gymkhana.rls_current_gym_id() AND (
-      gymkhana.rls_context_kind() = account_admin OR (
-        gymkhana.rls_context_kind() = tenant AND "trainerUserId" = gymkhana.rls_current_user_id()
+      gymkhana.rls_context_kind() = 'account_admin' OR (
+        gymkhana.rls_context_kind() = 'tenant' AND "trainerUserId" = gymkhana.rls_current_user_id()
         AND EXISTS (SELECT 1 FROM gymkhana."TrainerClient" tc
           JOIN gymkhana."GymStaffAssignment" sa ON sa."gymId" = tc."gymId" AND sa."userId" = tc."trainerId"
           JOIN gymkhana."User" u ON u."id" = tc."trainerId"
@@ -122,7 +122,7 @@ CREATE POLICY apym_physical_assessment_read ON gymkhana."MemberPhysicalAssessmen
             AND tc."trainerId" = gymkhana.rls_current_user_id()
             AND tc."memberId" = "MemberPhysicalAssessment"."memberId"
             AND tc."isActive" = true AND tc."startDate" <= CURRENT_TIMESTAMP AND tc."endDate" > CURRENT_TIMESTAMP
-            AND sa."role" = TRAINER AND sa."isActive" = true AND u."isActive" = true
+            AND sa."role" = 'TRAINER' AND sa."isActive" = true AND u."isActive" = true
         )
       )
     )
@@ -130,9 +130,9 @@ CREATE POLICY apym_physical_assessment_read ON gymkhana."MemberPhysicalAssessmen
 CREATE POLICY apym_physical_assessment_insert ON gymkhana."MemberPhysicalAssessment"
   FOR INSERT TO gymkhana_runtime WITH CHECK (
     "gymId" = gymkhana.rls_current_gym_id()
-    AND gymkhana.rls_context_kind() = tenant
+    AND gymkhana.rls_context_kind() = 'tenant'
     AND "trainerUserId" = gymkhana.rls_current_user_id()
-    AND EXISTS (SELECT 1 FROM gymkhana."Member" m WHERE m."gymId" = "MemberPhysicalAssessment"."gymId" AND m."id" = "MemberPhysicalAssessment"."memberId" AND m."status" = ACTIVE AND m."deletedAt" IS NULL)
+    AND EXISTS (SELECT 1 FROM gymkhana."Member" m WHERE m."gymId" = "MemberPhysicalAssessment"."gymId" AND m."id" = "MemberPhysicalAssessment"."memberId" AND m."status" = 'ACTIVE' AND m."deletedAt" IS NULL)
     AND EXISTS (SELECT 1 FROM gymkhana."TrainerClient" tc
       JOIN gymkhana."GymStaffAssignment" sa ON sa."gymId" = tc."gymId" AND sa."userId" = tc."trainerId"
       JOIN gymkhana."User" u ON u."id" = tc."trainerId"
@@ -140,7 +140,7 @@ CREATE POLICY apym_physical_assessment_insert ON gymkhana."MemberPhysicalAssessm
         AND tc."trainerId" = gymkhana.rls_current_user_id()
         AND tc."memberId" = "MemberPhysicalAssessment"."memberId"
         AND tc."isActive" = true AND tc."startDate" <= CURRENT_TIMESTAMP AND tc."endDate" > CURRENT_TIMESTAMP
-        AND sa."role" = TRAINER AND sa."isActive" = true AND u."isActive" = true
+        AND sa."role" = 'TRAINER' AND sa."isActive" = true AND u."isActive" = true
     )
   );
 
@@ -167,17 +167,17 @@ CREATE POLICY apym_integration_outbox_tenant_read ON gymkhana."ApymIntegrationOu
 CREATE POLICY apym_integration_outbox_tenant_insert ON gymkhana."ApymIntegrationOutbox"
   FOR INSERT TO gymkhana_runtime WITH CHECK ("gymId" = gymkhana.rls_current_gym_id());
 CREATE POLICY apym_integration_outbox_dispatch_read ON gymkhana."ApymIntegrationOutbox"
-  FOR SELECT TO gymkhana_runtime USING (gymkhana.rls_context_kind() = outbox_dispatch);
+  FOR SELECT TO gymkhana_runtime USING (gymkhana.rls_context_kind() = 'outbox_dispatch');
 CREATE POLICY apym_integration_outbox_dispatch_update ON gymkhana."ApymIntegrationOutbox"
-  FOR UPDATE TO gymkhana_runtime USING (gymkhana.rls_context_kind() = outbox_dispatch)
-  WITH CHECK (gymkhana.rls_context_kind() = outbox_dispatch);
+  FOR UPDATE TO gymkhana_runtime USING (gymkhana.rls_context_kind() = 'outbox_dispatch')
+  WITH CHECK (gymkhana.rls_context_kind() = 'outbox_dispatch');
 
 CREATE OR REPLACE FUNCTION gymkhana.prevent_physical_assessment_mutation()
-RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS 1
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
-  RAISE EXCEPTION physical_assessments_are_immutable;
+  RAISE EXCEPTION 'physical_assessments_are_immutable';
 END;
-1;
+$$;
 REVOKE ALL ON FUNCTION gymkhana.prevent_physical_assessment_mutation() FROM PUBLIC, anon, authenticated, service_role;
 CREATE TRIGGER member_physical_assessment_immutable
   BEFORE UPDATE OR DELETE ON gymkhana."MemberPhysicalAssessment"
