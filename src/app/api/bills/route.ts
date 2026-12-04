@@ -10,9 +10,15 @@ import { PermissionError } from "@/lib/permissions";
 export async function POST(request: NextRequest) {
   const rl = withRateLimit(request, "strict");
   if (rl) return rl;
-  const session = await auth();
-  if (!session?.user?.id) return ApiErrors.unauthorized();
-  return createBillHandler(request);
+  try {
+    const session = await auth();
+    if (!session?.user?.id) return ApiErrors.unauthorized();
+    const authorization = await requireGymPermissionForRequest(session, request, "canViewPayments");
+    return runWithGymAuthorizationContext(authorization, () => createBillHandler(request));
+  } catch (error) {
+    if (error instanceof PermissionError) return ApiErrors.permissionDenied("canViewPayments");
+    throw error;
+  }
 }
 
 export async function GET(request: NextRequest) {
